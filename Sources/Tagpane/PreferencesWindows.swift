@@ -1,4 +1,5 @@
 import AppKit
+import MonitorCore
 import SwiftUI
 
 /// Owns the two windows (one instance each; reopening just brings the existing one forward).
@@ -28,7 +29,7 @@ final class PreferencesWindows {
 
     func showPreferences() {
         if preferences == nil {
-            preferences = makeWindow(title: "Preferências", content: PreferencesRoot(model: model), resizable: true)
+            preferences = makeWindow(title: Strings.current(.prefsTitle), content: PreferencesRoot(model: model), resizable: true)
         }
         bringForward(preferences)
     }
@@ -36,7 +37,7 @@ final class PreferencesWindows {
     func showFirstSteps() {
         if firstSteps == nil {
             firstSteps = makeWindow(
-                title: "Primeiros passos",
+                title: Strings.current(.rowFirstSteps),
                 content: FirstStepsView(model: model) { [weak self] in self?.firstSteps?.close() },
                 resizable: false)
         }

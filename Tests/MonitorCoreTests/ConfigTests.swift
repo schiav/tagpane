@@ -82,7 +82,8 @@ import Testing
 
     @Test func lanBindMessagesAreReadable() {
         for e: LANBindError in [.reservedRange("127.0.0.1"), .notPrivate("8.8.8.8"), .notOnLocalInterface("10.0.0.9")] {
-            #expect(e.description.contains(e.address))
+            #expect(e.message(.ptBR).contains(e.address))
+            #expect(e.message(.en).contains(e.address))
         }
     }
 

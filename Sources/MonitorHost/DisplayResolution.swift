@@ -14,10 +14,10 @@ public enum DisplayFixError: Error, Equatable, Sendable {
     case noSuitableMode
     case configurationFailed(Int32)
 
-    public var message: String {
+    public func message(_ strings: Strings = .current) -> String {
         switch self {
-        case .noSuitableMode: "O monitor não oferece o modo 1024 × 768 a 60 Hz."
-        case .configurationFailed(let code): "Não foi possível mudar a resolução (erro \(code))."
+        case .noSuitableMode: strings(.fixNoSuitableMode)
+        case .configurationFailed(let code): strings(.fixConfigurationFailed, code)
         }
     }
 }

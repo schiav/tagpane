@@ -92,7 +92,7 @@ import Testing
     @Test func streamingLineShowsFps() {
         let state = SessionPublicState(
             pin: nil, pending: nil, paired: true, phase: .streaming, source: nil, lastError: nil)
-        let m = MenuPresentation.make(server: .running(host: "192.168.1.33", port: 8443), session: state, sendFps: 29)
+        let m = MenuPresentation.makePT(server: .running(host: "192.168.1.33", port: 8443), session: state, sendFps: 29)
         #expect(m.sessionLine == "Transmitindo, 29 fps")
         #expect(m.canStopSession)
     }
@@ -100,7 +100,7 @@ import Testing
     @Test func streamingWithoutSampleYetShowsPlainText() {
         let state = SessionPublicState(
             pin: nil, pending: nil, paired: true, phase: .streaming, source: nil, lastError: nil)
-        let m = MenuPresentation.make(server: .running(host: "h", port: 1), session: state)
+        let m = MenuPresentation.makePT(server: .running(host: "h", port: 1), session: state)
         #expect(m.sessionLine == "Transmitindo")
     }
 }

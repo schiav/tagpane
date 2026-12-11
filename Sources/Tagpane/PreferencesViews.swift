@@ -17,17 +17,20 @@ private struct PrefRow<Content: View>: View {
     }
 }
 
+/// UI language, read from the system once at launch.
+private let tr = Strings.current
+
 struct GeneralPane: View {
     let model: PreferencesModel
 
     var body: some View {
         let g = model.general
         VStack(alignment: .leading, spacing: 18) {
-            PrefRow(label: "Inicialização") {
-                Toggle("Iniciar com o macOS", isOn: Binding(get: { g.loginChecked }, set: { _ in model.onToggleLogin() }))
+            PrefRow(label: tr(.rowStartup)) {
+                Toggle(tr(.menuLoginStart), isOn: Binding(get: { g.loginChecked }, set: { _ in model.onToggleLogin() }))
                 Text(g.loginHint).font(.callout).foregroundStyle(.secondary)
             }
-            PrefRow(label: "Gravação de Tela") {
+            PrefRow(label: tr(.rowScreenRecording)) {
                 HStack(spacing: 6) {
                     Image(systemName: g.permissionGranted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .foregroundStyle(g.permissionGranted ? Color.green : Color.orange)
@@ -38,14 +41,14 @@ struct GeneralPane: View {
                     Button(g.openSettingsTitle) { model.onOpenScreenRecordingSettings() }
                 }
             }
-            PrefRow(label: "Monitor") {
+            PrefRow(label: tr(.rowMonitor)) {
                 Text(g.monitorLine)
                 if let id = g.fixableDisplayID {
                     Button(g.fixTitle) { model.onFixMonitor(id) }
                 }
             }
-            PrefRow(label: "Primeiros passos") {
-                Button("Mostrar primeiros passos…") { model.onShowFirstSteps() }
+            PrefRow(label: tr(.rowFirstSteps)) {
+                Button(tr(.showFirstSteps)) { model.onShowFirstSteps() }
             }
         }
         .padding(24)
@@ -60,12 +63,12 @@ struct DevicesPane: View {
         let rows = model.deviceRows
         VStack(alignment: .leading, spacing: 12) {
             if rows.isEmpty {
-                Text(DevicePreferences.emptyLine).foregroundStyle(.secondary)
+                Text(DevicePreferences.emptyLine(tr)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Table(rows) {
-                    TableColumn("Aparelho", value: \.title)
-                    TableColumn(DevicePreferences.lastSeenColumn) { row in
+                    TableColumn(tr(.columnDevice), value: \.title)
+                    TableColumn(DevicePreferences.lastSeenColumn(tr)) { row in
                         if row.connected {
                             HStack(spacing: 6) {
                                 Circle().fill(Color.green).frame(width: 8, height: 8).accessibilityHidden(true)
@@ -75,18 +78,18 @@ struct DevicesPane: View {
                             Text(row.lastAccess)
                         }
                     }
-                    TableColumn("IP", value: \.ip)
+                    TableColumn(tr(.columnIP), value: \.ip)
                     TableColumn("") { row in
                         Button(row.forgetTitle) { model.onForget(row.deviceId) }
-                            .accessibilityLabel("Esquecer \(row.title)")
+                            .accessibilityLabel(tr(.forgetNamed, row.title))
                     }
                     .width(90)
                 }
             }
             HStack {
-                Button(DevicePreferences.pairTitle) { model.pairRequested() }
+                Button(DevicePreferences.pairTitle(tr)) { model.pairRequested() }
                     .disabled(!model.canPairNew)
-                Text(model.pairHintShown ? "O código aparece no menu da barra, em Tagpane." : DevicePreferences.forgetHint)
+                Text(model.pairHintShown ? tr(.pairHintMenu) : DevicePreferences.forgetHint(tr))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
@@ -113,15 +116,15 @@ struct NetworkPane: View {
     var body: some View {
         let n = model.network
         VStack(alignment: .leading, spacing: 18) {
-            PrefRow(label: "Endereço para o iPad") {
+            PrefRow(label: tr(.rowAddress)) {
                 Text(n.addressLine).bold().textSelection(.enabled)
                 if let payload = n.qrPayload, let image = qrImage(for: payload) {
                     Image(nsImage: image).interpolation(.none).resizable().frame(width: 140, height: 140)
-                        .accessibilityLabel("QR code do endereço")
+                        .accessibilityLabel(tr(.qrLabel))
                 }
             }
-            PrefRow(label: "Rede") { Text(n.networkLine) }
-            PrefRow(label: "Certificado") {
+            PrefRow(label: tr(.rowNetwork)) { Text(n.networkLine) }
+            PrefRow(label: tr(.rowCertificate)) {
                 HStack(spacing: 6) {
                     if n.certificateNeedsRenewal {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orange).accessibilityHidden(true)
@@ -150,11 +153,11 @@ struct AboutPane: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(AboutPreferences.appName).font(.title.bold())
                 Text(AboutPreferences.versionLine(
-                    version: info?["CFBundleShortVersionString"] as? String, build: info?["CFBundleVersion"] as? String))
+                    version: info?["CFBundleShortVersionString"] as? String, build: info?["CFBundleVersion"] as? String, strings: tr))
                     .foregroundStyle(.secondary)
-                Text(AboutPreferences.tagline)
-                Text(AboutPreferences.origin).font(.callout).foregroundStyle(.secondary)
-                Button(AboutPreferences.licensesTitle) { model.licensesShown = true }
+                Text(AboutPreferences.tagline(tr))
+                Text(AboutPreferences.origin(tr)).font(.callout).foregroundStyle(.secondary)
+                Button(AboutPreferences.licensesTitle(tr)) { model.licensesShown = true }
             }
             Spacer(minLength: 0)
         }
@@ -162,11 +165,11 @@ struct AboutPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sheet(isPresented: Binding(get: { model.licensesShown }, set: { model.licensesShown = $0 })) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(AboutPreferences.licensesTitle).font(.headline)
+                Text(AboutPreferences.licensesTitle(tr)).font(.headline)
                 ForEach(AboutPreferences.licenses) { item in
                     HStack { Text(item.name).bold(); Spacer(); Text(item.license).foregroundStyle(.secondary) }
                 }
-                HStack { Spacer(); Button("Fechar") { model.licensesShown = false }.keyboardShortcut(.defaultAction) }
+                HStack { Spacer(); Button(tr(.close)) { model.licensesShown = false }.keyboardShortcut(.defaultAction) }
             }
             .padding(20).frame(width: 360)
         }
@@ -177,10 +180,10 @@ struct PreferencesRoot: View {
     let model: PreferencesModel
     var body: some View {
         TabView {
-            GeneralPane(model: model).tabItem { Label("Geral", systemImage: "gearshape") }
-            DevicesPane(model: model).tabItem { Label("Aparelhos", systemImage: "ipad.landscape") }
-            NetworkPane(model: model).tabItem { Label("Rede e certificado", systemImage: "network") }
-            AboutPane(model: model).tabItem { Label("Sobre", systemImage: "info.circle") }
+            GeneralPane(model: model).tabItem { Label(tr(.tabGeneral), systemImage: "gearshape") }
+            DevicesPane(model: model).tabItem { Label(tr(.tabDevices), systemImage: "ipad.landscape") }
+            NetworkPane(model: model).tabItem { Label(tr(.tabNetwork), systemImage: "network") }
+            AboutPane(model: model).tabItem { Label(tr(.tabAbout), systemImage: "info.circle") }
         }
         .frame(minWidth: 560, minHeight: 340)
     }
@@ -195,15 +198,15 @@ struct FirstStepsView: View {
             HStack(spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(FirstSteps.heading).font(.title2.bold())
-                    Text(FirstSteps.subheading).foregroundStyle(.secondary)
+                    Text(FirstSteps.heading(tr)).font(.title2.bold())
+                    Text(FirstSteps.subheading(tr)).foregroundStyle(.secondary)
                 }
             }
             ForEach(model.steps) { step in
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: step.done ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(step.done ? Color.green : Color.secondary)
-                        .accessibilityLabel(step.done ? "Feito" : "Pendente")
+                        .accessibilityLabel(step.done ? tr(.stepDone) : tr(.stepPending))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(step.title).bold()
                         if !step.detail.isEmpty { Text(step.detail).font(.callout).foregroundStyle(.secondary) }
@@ -216,7 +219,7 @@ struct FirstStepsView: View {
             }
             HStack {
                 Spacer()
-                Button(FirstSteps.laterTitle, action: onClose).keyboardShortcut(.defaultAction)
+                Button(FirstSteps.laterTitle(tr), action: onClose).keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)

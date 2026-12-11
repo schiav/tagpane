@@ -14,12 +14,12 @@ import Testing
     let running = ServerStatus.running(host: "192.168.1.33", port: 8443)
 
     @Test func waitingShowsServerAddressPinAndOnlyNewPinEnabled() {
-        let m = MenuPresentation.make(server: running, session: state(pin: "123456"))
+        let m = MenuPresentation.makePT(server: running, session: state(pin: "123456"))
         #expect(m.serverLine.contains("https://192.168.1.33:8443"))
         #expect(m.sessionLine == "Aguardando o iPad")
         // The PIN stays hidden until the user chose "Parear novo iPad…".
         #expect(!m.pinVisible)
-        let asked = MenuPresentation.make(server: running, session: state(pin: "123456"), pairingRequested: true)
+        let asked = MenuPresentation.makePT(server: running, session: state(pin: "123456"), pairingRequested: true)
         #expect(asked.pinVisible)
         #expect(asked.pinLine == "PIN: 123 456 (vale 5 min)")
         #expect(!m.canApprove && !m.canReject && !m.canStopSession)
@@ -27,21 +27,21 @@ import Testing
     }
 
     @Test func pairNewStaysEnabledWhileStreamingButAsksFirst() {
-        let m = MenuPresentation.make(server: running, session: state(paired: true, phase: .streaming), pairingRequested: true)
+        let m = MenuPresentation.makePT(server: running, session: state(paired: true, phase: .streaming), pairingRequested: true)
         #expect(m.canPairNew && m.pairNeedsConfirmation)
         #expect(!m.pinVisible)   // the PIN only shows once the session ended
         #expect(!m.canShowPin)
-        let stopping = MenuPresentation.make(server: running, session: state(paired: true, phase: .stopping))
+        let stopping = MenuPresentation.makePT(server: running, session: state(paired: true, phase: .stopping))
         #expect(!stopping.canPairNew)
-        let off = MenuPresentation.make(server: .failed(.portInUse(8443)), session: state(paired: true, phase: .streaming))
+        let off = MenuPresentation.makePT(server: .failed(.portInUse(8443)), session: state(paired: true, phase: .streaming))
         #expect(!off.canPairNew && !off.pairNeedsConfirmation)
-        let confirmation = PairReplaceConfirmation.make()
+        let confirmation = PairReplaceConfirmation.make(strings: .ptBR)
         #expect(confirmation.message == "Parear outro iPad vai desconectar o iPad atual.")
         #expect(confirmation.confirmButton == "Desconectar e parear" && confirmation.cancelButton == "Cancelar")
     }
 
     @Test func pendingRequestEnablesApproveRejectAndShowsWho() {
-        let m = MenuPresentation.make(
+        let m = MenuPresentation.makePT(
             server: running,
             session: state(pending: SessionPendingRequest(ip: "192.168.1.20", userAgent: "iPad UA")))
         #expect(m.sessionLine.contains("192.168.1.20") && m.sessionLine.contains("iPad UA"))
@@ -50,7 +50,7 @@ import Testing
     }
 
     @Test func pairedWaitingForVideoCanBeStopped() {
-        let m = MenuPresentation.make(server: running, session: state(paired: true, phase: .negotiating))
+        let m = MenuPresentation.makePT(server: running, session: state(paired: true, phase: .negotiating))
         #expect(m.sessionLine == "Pareado, aguardando vídeo")
         #expect(m.canStopSession && !m.canApprove)
         #expect(m.canPairNew && m.pairNeedsConfirmation)   // F-GP3b: enabled; pairing another iPad asks first
@@ -58,16 +58,16 @@ import Testing
     }
 
     @Test func requestedButExpiredPinSaysSo() {
-        let m = MenuPresentation.make(server: running, session: state(pin: nil), pairingRequested: true)
+        let m = MenuPresentation.makePT(server: running, session: state(pin: nil), pairingRequested: true)
         #expect(m.pinVisible)
         #expect(m.pinLine == "PIN expirado. Use Parear novo iPad… de novo.")
     }
 
     @Test func pinIsNeverVisibleWhilePairedOrPending() {
-        let paired = MenuPresentation.make(
+        let paired = MenuPresentation.makePT(
             server: running, session: state(pin: "123456", paired: true, phase: .negotiating), pairingRequested: true)
         #expect(!paired.pinVisible)
-        let pending = MenuPresentation.make(
+        let pending = MenuPresentation.makePT(
             server: running, session: state(pin: "123456", pending: SessionPendingRequest(ip: "192.0.2.20", userAgent: "")),
             pairingRequested: true)
         #expect(!pending.pinVisible)
@@ -80,7 +80,7 @@ import Testing
     }
 
     @Test func noDevicesShowsDisabledPlaceholder() {
-        let m = MenuPresentation.make(server: running, session: state())
+        let m = MenuPresentation.makePT(server: running, session: state())
         #expect(m.devices.isEmpty)
         #expect(m.devicesEmptyLine == "Nenhum iPad pareado")
     }
@@ -94,7 +94,7 @@ import Testing
             record("c", label: "iPad antigo", lastSeenAt: nowMs - 3 * 3_600_000),
             record("d", label: "iPad velho", lastSeenAt: nowMs - 2 * 86_400_000),
         ]
-        let m = MenuPresentation.make(server: running, session: state(), devices: list, now: now)
+        let m = MenuPresentation.makePT(server: running, session: state(), devices: list, now: now)
         #expect(m.devices.map(\.deviceId) == ["a", "b", "c", "d"])
         #expect(m.devices.map(\.title) == ["iPad mini", "iPad da sala", "iPad antigo", "iPad velho"])
         #expect(m.devices.map(\.lastAccessLine) == [
@@ -112,25 +112,25 @@ import Testing
         ]
         let session = SessionPublicState(
             pin: nil, pending: nil, paired: true, phase: .streaming, source: nil, lastError: nil, activeDeviceId: "b")
-        let m = MenuPresentation.make(server: running, session: session, devices: list, now: now)
+        let m = MenuPresentation.makePT(server: running, session: session, devices: list, now: now)
         #expect(m.devices[0].lastAccessLine == "Visto por último: ontem")
         #expect(m.devices.map(\.connected) == [false, true])
         #expect(m.devices.map(\.connectedLine) == [nil, "Conectado agora"])
         // The connected mark is part of the device list diff, so the submenu is rebuilt only when it changes.
-        let idle = MenuPresentation.make(server: running, session: state(), devices: list, now: now)
+        let idle = MenuPresentation.makePT(server: running, session: state(), devices: list, now: now)
         #expect(m.changes(from: idle).contains(.devices))
         #expect(idle.changes(from: idle).isEmpty)
     }
 
     @Test func futureLastSeenCountsAsJustNow() {
-        let m = MenuPresentation.make(
+        let m = MenuPresentation.makePT(
             server: running, session: state(), devices: [record("a", label: "x", lastSeenAt: 2_000_000_000)],
             now: Date(timeIntervalSince1970: 1_000_000))
         #expect(m.devices[0].lastAccessLine == "Visto por último: agora")
     }
 
     @Test func forgetConfirmationNamesTheDeviceAndExplainsConsequence() {
-        let c = ForgetConfirmation.make(label: "iPad mini")
+        let c = ForgetConfirmation.make(label: "iPad mini", strings: .ptBR)
         #expect(c.title == "Esquecer “iPad mini”?")
         #expect(c.message.contains("volta para a tela Parear"))
         #expect(c.confirmButton == "Esquecer")
@@ -139,19 +139,19 @@ import Testing
 
     @Test func lastErrorIsShown() {
         let err = SessionErrorInfo(code: .connectionLost, message: "Conexão com o iPad perdida.")
-        let m = MenuPresentation.make(server: running, session: state(phase: .idle, lastError: err))
+        let m = MenuPresentation.makePT(server: running, session: state(phase: .idle, lastError: err))
         #expect(m.sessionLine.contains("CONNECTION_LOST"))
     }
 
     @Test func portInUseShowsClearMessageAndDisablesEverything() {
-        let m = MenuPresentation.make(server: .failed(.portInUse(8443)), session: state())
+        let m = MenuPresentation.makePT(server: .failed(.portInUse(8443)), session: state())
         #expect(m.serverLine.contains("PORT_IN_USE") && m.serverLine.contains("8443"))
         #expect(!m.canApprove && !m.canReject && !m.canPairNew && !m.canStopSession)
         #expect(!m.pinVisible)
     }
 
     @Test func startingServerShowsStarting() {
-        let m = MenuPresentation.make(server: .starting, session: state(phase: .idle))
+        let m = MenuPresentation.makePT(server: .starting, session: state(phase: .idle))
         #expect(m.serverLine.contains("Iniciando"))
         #expect(!m.canPairNew)
     }
@@ -168,59 +168,72 @@ import Testing
     }
 
     @Test func missingMonitorShowsLineAndHelp() {
-        let m = MenuPresentation.make(server: running, session: state(), monitor: .missing)
+        let m = MenuPresentation.makePT(server: running, session: state(), monitor: .missing)
         #expect(m.monitorLine == "Monitor 1024 × 768 não encontrado")
         #expect(m.canShowMonitorHelp && m.fixableDisplayID == nil)
         #expect(m.glyph == .warn)
     }
 
     @Test func bringWindowsIsEnabledOnlyWhenTheTargetDisplayExists() {
-        #expect(MenuPresentation.make(server: running, session: state(), monitor: .ready).canBringWindows)
-        #expect(!MenuPresentation.make(server: running, session: state(), monitor: .missing).canBringWindows)
+        #expect(MenuPresentation.makePT(server: running, session: state(), monitor: .ready).canBringWindows)
+        #expect(!MenuPresentation.makePT(server: running, session: state(), monitor: .missing).canBringWindows)
         let wrong = MonitorStatus.wrongResolution(displayID: 7, pixelWidth: 3840, pixelHeight: 2160)
-        #expect(!MenuPresentation.make(server: running, session: state(), monitor: wrong).canBringWindows)
+        #expect(!MenuPresentation.makePT(server: running, session: state(), monitor: wrong).canBringWindows)
     }
 
     @Test func bringWindowsChangeIsReported() {
-        let on = MenuPresentation.make(server: running, session: state(), monitor: .ready)
-        let off = MenuPresentation.make(server: running, session: state(), monitor: .missing)
+        let on = MenuPresentation.makePT(server: running, session: state(), monitor: .ready)
+        let off = MenuPresentation.makePT(server: running, session: state(), monitor: .missing)
         #expect(on.changes(from: off).contains(.bringWindows))
         #expect(!on.changes(from: on).contains(.bringWindows))
     }
 
     @Test func wrongResolutionOffersFix() {
-        let m = MenuPresentation.make(
+        let m = MenuPresentation.makePT(
             server: running, session: state(), monitor: .wrongResolution(displayID: 7, pixelWidth: 3840, pixelHeight: 2160))
         #expect(m.monitorLine == "Resolução do monitor: 3840 × 2160")
         #expect(m.fixableDisplayID == 7 && !m.canShowMonitorHelp)
     }
 
     @Test func glyphPerState() {
-        #expect(MenuPresentation.make(server: running, session: state()).glyph == .idle)
-        #expect(MenuPresentation.make(server: .starting, session: state()).glyph == .busy)
-        #expect(MenuPresentation.make(server: running, session: state(pending: SessionPendingRequest(ip: "192.0.2.20", userAgent: ""))).glyph == .ask)
-        #expect(MenuPresentation.make(server: running, session: state(paired: true, phase: .negotiating)).glyph == .busy)
-        #expect(MenuPresentation.make(server: running, session: state(paired: true, phase: .streaming)).glyph == .live)
-        #expect(MenuPresentation.make(server: .failed(.noLocalNetwork), session: state()).glyph == .offline)
-        #expect(MenuPresentation.make(server: .failed(.portInUse(8443)), session: state()).glyph == .warn)
+        #expect(MenuPresentation.makePT(server: running, session: state()).glyph == .idle)
+        #expect(MenuPresentation.makePT(server: .starting, session: state()).glyph == .busy)
+        #expect(MenuPresentation.makePT(server: running, session: state(pending: SessionPendingRequest(ip: "192.0.2.20", userAgent: ""))).glyph == .ask)
+        #expect(MenuPresentation.makePT(server: running, session: state(paired: true, phase: .negotiating)).glyph == .busy)
+        #expect(MenuPresentation.makePT(server: running, session: state(paired: true, phase: .streaming)).glyph == .live)
+        #expect(MenuPresentation.makePT(server: .failed(.noLocalNetwork), session: state()).glyph == .offline)
+        #expect(MenuPresentation.makePT(server: .failed(.portInUse(8443)), session: state()).glyph == .warn)
         let soon = ServerStatus.running(host: "192.0.2.10", port: 8443, certificateNotAfter: Date().addingTimeInterval(86_400 * 5))
-        #expect(MenuPresentation.make(server: soon, session: state()).glyph == .warn)
+        #expect(MenuPresentation.makePT(server: soon, session: state()).glyph == .warn)
         // Streaming wins over a monitor warning.
-        #expect(MenuPresentation.make(server: running, session: state(paired: true, phase: .streaming), monitor: .missing).glyph == .live)
+        #expect(MenuPresentation.makePT(server: running, session: state(paired: true, phase: .streaming), monitor: .missing).glyph == .live)
     }
 
     @Test func missingPermissionWarnsButStreamingWins() {
-        #expect(MenuPresentation.make(server: running, session: state(), screenPermissionDenied: true).glyph == .warn)
-        #expect(MenuPresentation.make(server: running, session: state(), screenPermissionDenied: false).glyph == .idle)
+        #expect(MenuPresentation.makePT(server: running, session: state(), screenPermissionDenied: true).glyph == .warn)
+        #expect(MenuPresentation.makePT(server: running, session: state(), screenPermissionDenied: false).glyph == .idle)
         let live = state(paired: true, phase: .streaming)
-        #expect(MenuPresentation.make(server: running, session: live, screenPermissionDenied: true).glyph == .live)
+        #expect(MenuPresentation.makePT(server: running, session: live, screenPermissionDenied: true).glyph == .live)
     }
 
     @Test func monitorAndGlyphChangesAreReported() {
-        let a = MenuPresentation.make(server: running, session: state())
-        let b = MenuPresentation.make(server: running, session: state(), monitor: .missing)
+        let a = MenuPresentation.makePT(server: running, session: state())
+        let b = MenuPresentation.makePT(server: running, session: state(), monitor: .missing)
         let c = b.changes(from: a)
         #expect(c.contains(.monitor) && c.contains(.glyph) && !c.contains(.serverLine))
         #expect(a.changes(from: a).isEmpty)
+    }
+}
+
+extension MenuPresentation {
+    /// pt-BR texts regardless of the machine's language (the tests compare exact strings).
+    static func makePT(
+        server: ServerStatus, session: SessionPublicState, sendFps: Int? = nil, devices: [DeviceRecord] = [],
+        pairingRequested: Bool = false, monitor: MonitorStatus = .ready, screenPermissionDenied: Bool = false,
+        now: Date = Date()
+    ) -> MenuPresentation {
+        make(
+            server: server, session: session, sendFps: sendFps, devices: devices, pairingRequested: pairingRequested,
+            monitor: monitor, screenPermissionDenied: screenPermissionDenied, now: now, strings: .ptBR)
     }
 }

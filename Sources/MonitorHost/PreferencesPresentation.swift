@@ -3,7 +3,7 @@ import MonitorCore
 import MonitorNet
 
 // Pure presentation for the Preferences window (Geral, Aparelhos) and the "Primeiros passos" checklist.
-// pt-BR texts come from design/tagpane-prototipo.html; the SwiftUI views only render these values.
+// Texts come from the `Strings` catalog (pt-BR ones from design/tagpane-prototipo.html); the SwiftUI views only render these values.
 
 /// Screen Recording permission as the app sees it (`CGPreflightScreenCaptureAccess`, which never prompts).
 public enum ScreenPermission: Equatable, Sendable {
@@ -11,7 +11,7 @@ public enum ScreenPermission: Equatable, Sendable {
     case denied
 }
 
-/// "Geral" tab.
+/// "General" tab.
 public struct GeneralPreferences: Equatable, Sendable {
     public let loginChecked: Bool
     public let loginHint: String
@@ -23,26 +23,26 @@ public struct GeneralPreferences: Equatable, Sendable {
     /// Set when the monitor exists but has the wrong resolution; the view then offers `fixTitle`.
     public let fixableDisplayID: UInt32?
 
-    public let openSettingsTitle = "Abrir Ajustes do Sistema…"
-    public let fixTitle = MonitorStatus.fixTitle
+    public let openSettingsTitle: String
+    public let fixTitle: String
 
-    public static func make(login: LoginItemState, permission: ScreenPermission, monitor: MonitorStatus) -> GeneralPreferences {
+    public static func make(
+        login: LoginItemState, permission: ScreenPermission, monitor: MonitorStatus, strings: Strings = .current
+    ) -> GeneralPreferences {
         var fixID: UInt32?
         if case .wrongResolution(let id, _, _) = monitor { fixID = id }
         return GeneralPreferences(
             loginChecked: login == .enabled,
-            loginHint: login == .requiresApproval
-                ? "Falta aprovar em Ajustes do Sistema › Itens de Início."
-                : "O macOS pode pedir aprovação em Itens de Início.",
-            permissionLine: permission == .granted ? "Permitida" : "Não permitida",
+            loginHint: login == .requiresApproval ? strings(.loginHintApproval) : strings(.loginHintDefault),
+            permissionLine: permission == .granted ? strings(.permissionAllowed) : strings(.permissionDenied),
             permissionGranted: permission == .granted,
             canOpenScreenRecordingSettings: permission != .granted,
-            monitorLine: monitor.menuLine ?? "1024 × 768 · detectado",
-            fixableDisplayID: fixID)
+            monitorLine: monitor.menuLine(strings) ?? strings(.monitorDetected),
+            fixableDisplayID: fixID, openSettingsTitle: strings(.openSystemSettings), fixTitle: MonitorStatus.fixTitle(strings))
     }
 }
 
-/// One remembered device in the "Aparelhos" tab.
+/// One remembered device in the "Devices" tab.
 public struct DevicePreferenceRow: Equatable, Sendable, Identifiable {
     public let deviceId: String
     public let title: String
@@ -50,26 +50,27 @@ public struct DevicePreferenceRow: Equatable, Sendable, Identifiable {
     public let ip: String
     /// This device is the one connected right now.
     public let connected: Bool
-    public let forgetTitle = "Esquecer…"
+    public let forgetTitle: String
     public var id: String { deviceId }
 }
 
 public enum DevicePreferences {
-    public static let emptyLine = "Nenhum iPad pareado"
-    public static let pairTitle = "Parear novo iPad…"
-    public static let forgetHint = "Esquecer desconecta o aparelho e exige novo pareamento."
+    public static func emptyLine(_ strings: Strings = .current) -> String { strings(.devicesEmpty) }
+    public static func pairTitle(_ strings: Strings = .current) -> String { strings(.menuPairNew) }
+    public static func forgetHint(_ strings: Strings = .current) -> String { strings(.forgetHint) }
+    public static func lastSeenColumn(_ strings: Strings = .current) -> String { strings(.columnLastSeen) }
 
-    public static let lastSeenColumn = "Visto por último"
-
-    /// "há 5 min", or "Conectado agora" (shown with a green dot) for the device connected right now.
-    public static func rows(from records: [DeviceRecord], now: Date, connectedDeviceId: String? = nil) -> [DevicePreferenceRow] {
+    /// "5 min ago", or "Connected now" (shown with a green dot) for the device connected right now.
+    public static func rows(
+        from records: [DeviceRecord], now: Date, connectedDeviceId: String? = nil, strings: Strings = .current
+    ) -> [DevicePreferenceRow] {
         records.map {
             let connected = $0.deviceId == connectedDeviceId
-            let seen = DeviceMenuItem.elapsedText(lastSeenAtMs: $0.lastSeenAt, now: now)
+            let seen = DeviceMenuItem.elapsedText(lastSeenAtMs: $0.lastSeenAt, now: now, strings: strings)
             return DevicePreferenceRow(
                 deviceId: $0.deviceId, title: $0.label,
-                lastAccess: connected ? DeviceMenuItem.connectedMark : seen,
-                ip: $0.lastIP.isEmpty ? "—" : $0.lastIP, connected: connected)
+                lastAccess: connected ? DeviceMenuItem.connectedMark(strings) : seen,
+                ip: $0.lastIP.isEmpty ? "—" : $0.lastIP, connected: connected, forgetTitle: strings(.menuForget))
         }
     }
 }
@@ -78,7 +79,7 @@ public enum DevicePreferences {
 public enum FirstStepAction: Equatable, Sendable {
     case openScreenRecordingSettings
     case fixMonitorResolution(displayID: UInt32)
-    /// Same safe action as "Exportar CA para o iPad…" in Rede e certificado (a copy of the public CA, never the key).
+    /// Same safe action as "Export CA for the iPad…" in the network tab (a copy of the public CA, never the key).
     case exportCA
 }
 
@@ -92,75 +93,66 @@ public struct FirstStep: Equatable, Sendable, Identifiable {
 }
 
 public enum FirstSteps {
-    public static let heading = "Bem-vindo ao Tagpane"
-    public static let subheading = "Cinco passos, uma vez só. Depois o iPad conecta sozinho."
-    public static let laterTitle = "Mais tarde"
+    public static func heading(_ strings: Strings = .current) -> String { strings(.firstHeading) }
+    public static func subheading(_ strings: Strings = .current) -> String { strings(.firstSubheading) }
+    public static func laterTitle(_ strings: Strings = .current) -> String { strings(.firstLater) }
 
     /// The five steps of the prototype. The first three are checked live; the last two are manual.
     /// `address` is the server URL once it is running.
-    public static let exportCATitle = "Exportar CA…"
+    public static func exportCATitle(_ strings: Strings = .current) -> String { strings(.firstExportShort) }
 
     /// The first three steps are checked live; the last two are done once at least one device is remembered
     /// (`deviceCount`): a device only gets there after installing the CA and opening the address on the iPad.
     public static func make(
         permission: ScreenPermission, monitor: MonitorStatus, certificateNotAfter: Date?, address: String?, now: Date,
-        deviceCount: Int = 0
+        deviceCount: Int = 0, strings: Strings = .current
     ) -> [FirstStep] {
         var steps: [FirstStep] = []
 
         if permission == .granted {
-            steps.append(FirstStep(id: 0, done: true, title: "Gravação de Tela permitida", detail: "", action: nil, actionTitle: nil))
+            steps.append(FirstStep(id: 0, done: true, title: strings(.firstPermissionOK), detail: "", action: nil, actionTitle: nil))
         } else {
             steps.append(FirstStep(
-                id: 0, done: false, title: "Permitir a Gravação de Tela",
-                detail: "Sem ela o Mac não consegue enviar a imagem ao iPad.",
-                action: .openScreenRecordingSettings, actionTitle: "Abrir Ajustes do Sistema…"))
+                id: 0, done: false, title: strings(.firstPermissionAsk), detail: strings(.firstPermissionDetail),
+                action: .openScreenRecordingSettings, actionTitle: strings(.openSystemSettings)))
         }
 
         switch monitor {
         case .ready:
-            steps.append(FirstStep(id: 1, done: true, title: "Monitor 1024 × 768 detectado", detail: "", action: nil, actionTitle: nil))
+            steps.append(FirstStep(id: 1, done: true, title: strings(.firstMonitorOK), detail: "", action: nil, actionTitle: nil))
         case .missing:
             steps.append(FirstStep(
-                id: 1, done: false, title: MonitorStatus.missing.menuLine ?? "", detail: "Ligue o adaptador HDMI ao Mac",
+                id: 1, done: false, title: MonitorStatus.missing.menuLine(strings) ?? "", detail: strings(.firstMonitorPlug),
                 action: nil, actionTitle: nil))
         case .wrongResolution(let id, _, _):
             steps.append(FirstStep(
-                id: 1, done: false, title: monitor.menuLine ?? "", detail: "O monitor precisa estar em 1024 × 768, sem HiDPI.",
-                action: .fixMonitorResolution(displayID: id), actionTitle: MonitorStatus.fixTitle))
+                id: 1, done: false, title: monitor.menuLine(strings) ?? "", detail: strings(.firstMonitorDetail),
+                action: .fixMonitorResolution(displayID: id), actionTitle: MonitorStatus.fixTitle(strings)))
         }
 
-        steps.append(certificateStep(notAfter: certificateNotAfter, now: now))
+        steps.append(certificateStep(notAfter: certificateNotAfter, now: now, strings: strings))
 
         steps.append(FirstStep(
-            id: 3, done: deviceCount >= 1, title: "Instalar a autoridade no iPad",
-            detail: "Exportar CA… e abrir no iPad por AirDrop", action: .exportCA, actionTitle: exportCATitle))
+            id: 3, done: deviceCount >= 1, title: strings(.firstInstallCA),
+            detail: strings(.firstInstallCADetail), action: .exportCA, actionTitle: exportCATitle(strings)))
         steps.append(FirstStep(
-            id: 4, done: deviceCount >= 1, title: "Abrir no iPad e adicionar à Tela de Início",
-            detail: address ?? "Aguardando o servidor…", action: nil, actionTitle: nil))
+            id: 4, done: deviceCount >= 1, title: strings(.firstOpenOnIPad),
+            detail: address ?? strings(.addressWaiting), action: nil, actionTitle: nil))
         return steps
     }
 
-    private static func certificateStep(notAfter: Date?, now: Date) -> FirstStep {
+    private static func certificateStep(notAfter: Date?, now: Date, strings: Strings) -> FirstStep {
         let expiry = CertificateExpiry.evaluate(notAfter: notAfter, now: now)
         switch expiry {
         case .unknown:
-            return FirstStep(id: 2, done: false, title: "Certificado não verificado", detail: "", action: nil, actionTitle: nil)
+            return FirstStep(id: 2, done: false, title: strings(.firstCertUnknown), detail: "", action: nil, actionTitle: nil)
         case .expired:
-            return FirstStep(id: 2, done: false, title: expiry.menuLine ?? "", detail: "", action: nil, actionTitle: nil)
+            return FirstStep(id: 2, done: false, title: expiry.menuLine(strings) ?? "", detail: "", action: nil, actionTitle: nil)
         case .valid:
-            return FirstStep(id: 2, done: true, title: "Certificado válido", detail: "até \(dateText(notAfter))", action: nil, actionTitle: nil)
+            return FirstStep(id: 2, done: true, title: strings(.firstCertValid), detail: strings(.firstUntil, strings.dateText(notAfter)), action: nil, actionTitle: nil)
         case .expiresSoon:
-            return FirstStep(id: 2, done: true, title: expiry.menuLine ?? "", detail: "até \(dateText(notAfter))", action: nil, actionTitle: nil)
+            return FirstStep(id: 2, done: true, title: expiry.menuLine(strings) ?? "", detail: strings(.firstUntil, strings.dateText(notAfter)), action: nil, actionTitle: nil)
         }
-    }
-
-    public static func dateText(_ date: Date?) -> String {
-        guard let date else { return "" }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone.current
-        let c = calendar.dateComponents([.day, .month, .year], from: date)
-        return String(format: "%02d/%02d/%04d", c.day ?? 0, c.month ?? 0, c.year ?? 0)
     }
 
     /// Opens on the first run, and again at launch while an essential item (permission, monitor) is missing.
@@ -174,7 +166,7 @@ public enum FirstSteps {
     }
 }
 
-/// "Rede e certificado" tab. Only public data is shown or exported (the CA certificate, never a key).
+/// "Network and certificate" tab. Only public data is shown or exported (the CA certificate, never a key).
 public struct NetworkPreferences: Equatable, Sendable {
     public let address: String?
     public let addressLine: String
@@ -185,8 +177,8 @@ public struct NetworkPreferences: Equatable, Sendable {
     public let certificateNeedsRenewal: Bool
     public let canExportCA: Bool
 
-    public let exportTitle = "Exportar CA para o iPad…"
-    public let renewHint = "Como renovar: no Terminal, rode Scripts/setup-tls.sh --renew e instale a nova autoridade no iPad."
+    public let exportTitle: String
+    public let renewHint: String
 
     public static let caFileName = "tagpane-ca.crt"
     public static func caFile(in tlsDirectory: URL) -> URL { tlsDirectory.appendingPathComponent(caFileName) }
@@ -195,14 +187,15 @@ public struct NetworkPreferences: Equatable, Sendable {
     public static func localName() -> String? { ServerIdentity.systemMDNSName() }
 
     /// The address the iPad opens: `https://<LocalHostName>.local:port` (the certificate's name). Only without a
-    /// `.local` name does it fall back to the IP. Shared by Rede e certificado, the QR and Primeiros passos.
+    /// `.local` name does it fall back to the IP. Shared by the network tab, the QR and Getting started.
     public static func address(server: ServerStatus, localName: String?) -> String? {
         guard case .running(let host, let port, _) = server else { return nil }
         return "https://\(localName ?? host):\(port)"
     }
 
     public static func make(
-        server: ServerStatus, interface: NetworkInterface?, caFileExists: Bool, now: Date, localName: String? = nil
+        server: ServerStatus, interface: NetworkInterface?, caFileExists: Bool, now: Date, localName: String? = nil,
+        strings: Strings = .current
     ) -> NetworkPreferences {
         let url = Self.address(server: server, localName: localName)
         var notAfter: Date?
@@ -211,29 +204,34 @@ public struct NetworkPreferences: Equatable, Sendable {
         let line: String
         var renew = false
         switch expiry {
-        case .unknown: line = "não verificado"
-        case .valid: line = "válido até \(FirstSteps.dateText(notAfter)) · Tagpane Local CA"
+        case .unknown: line = strings(.certUnknown)
+        case .valid: line = strings(.certValidUntil, strings.dateText(notAfter))
         case .expiresSoon(let days):
             renew = true
-            line = (days == 0 ? "vence hoje" : days == 1 ? "vence em 1 dia" : "vence em \(days) dias")
-                + " · até \(FirstSteps.dateText(notAfter))"
+            line = strings(.certExpiresLine, expiresText(days: days, strings), strings.dateText(notAfter))
         case .expired:
             renew = true
-            line = "vencido em \(FirstSteps.dateText(notAfter))"
+            line = strings(.certExpiredOn, strings.dateText(notAfter))
         }
         return NetworkPreferences(
-            address: url, addressLine: url ?? "Aguardando o servidor…", qrPayload: url,
-            networkLine: interface.map { "\($0.name) · \($0.ipv4)" } ?? "Sem rede local",
-            certificateLine: line, certificateNeedsRenewal: renew, canExportCA: caFileExists)
+            address: url, addressLine: url ?? strings(.addressWaiting), qrPayload: url,
+            networkLine: interface.map { "\($0.name) · \($0.ipv4)" } ?? strings(.noLocalNetwork),
+            certificateLine: line, certificateNeedsRenewal: renew, canExportCA: caFileExists,
+            exportTitle: strings(.exportCA), renewHint: strings(.renewHint))
+    }
+
+    /// "expires today" / "expires in 1 day" / "expires in N days" (the menu line without the "Certificate" subject).
+    private static func expiresText(days: Int, _ strings: Strings) -> String {
+        days == 0 ? strings(.certLineToday) : days == 1 ? strings(.certLineOneDay) : strings(.certLineDays, days)
     }
 }
 
-/// "Sobre" tab.
+/// "About" tab.
 public enum AboutPreferences {
     public static let appName = "Tagpane"
-    public static let tagline = "Transforma um iPad antigo em segundo monitor do Mac, pelo Wi-Fi."
-    public static let origin = "Dedicado à minha filha, que prova todas as etiquetas da casa."
-    public static let licensesTitle = "Licenças de terceiros…"
+    public static func tagline(_ strings: Strings = .current) -> String { strings(.aboutTagline) }
+    public static func origin(_ strings: Strings = .current) -> String { strings(.aboutOrigin) }
+    public static func licensesTitle(_ strings: Strings = .current) -> String { strings(.aboutLicenses) }
 
     public struct License: Equatable, Sendable, Identifiable {
         public let name: String
@@ -251,9 +249,9 @@ public enum AboutPreferences {
         License(name: "swift-system", license: "Apache 2.0"),
     ]
 
-    public static func versionLine(version: String?, build: String?) -> String {
-        guard let version, !version.isEmpty else { return "Versão de desenvolvimento" }
-        guard let build, !build.isEmpty else { return "Versão \(version)" }
-        return "Versão \(version) (\(build))"
+    public static func versionLine(version: String?, build: String?, strings: Strings = .current) -> String {
+        guard let version, !version.isEmpty else { return strings(.aboutVersionDev) }
+        guard let build, !build.isEmpty else { return strings(.aboutVersion, version) }
+        return strings(.aboutVersionBuild, version, build)
     }
 }

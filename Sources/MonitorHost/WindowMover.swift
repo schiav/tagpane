@@ -89,40 +89,29 @@ public enum WindowMoveResult: Equatable, Sendable {
     case unreadable
 }
 
-/// Text of the alert shown after "Trazer janelas" (pt-BR).
+/// Text of the alert shown after "Bring windows".
 public struct WindowMoveMessage: Equatable, Sendable {
     public let title: String
     public let message: String
 
-    /// Accessibility only lists windows of the current Space.
-    static let spacesNote = "\nJanelas em outros Espaços não são movidas."
-
-    public static func make(_ result: WindowMoveResult) -> WindowMoveMessage {
+    public static func make(_ result: WindowMoveResult, strings: Strings = .current) -> WindowMoveMessage {
+        // Accessibility only lists windows of the current Space.
+        let spaces = strings(.spacesNote)
         switch result {
         case .moved(let n):
-            WindowMoveMessage(
-                title: "Janelas trazidas",
-                message: (n == 1 ? "1 janela foi trazida para a tela principal." : "\(n) janelas foram trazidas para a tela principal.")
-                    + Self.spacesNote)
+            return WindowMoveMessage(
+                title: strings(.movedTitle), message: strings.count(n, one: .movedOne, many: .movedMany) + spaces)
         case .failed(let n):
-            WindowMoveMessage(
-                title: "Não consegui mover as janelas",
-                message: (n == 1 ? "Não consegui mover 1 janela." : "Não consegui mover \(n) janelas.") + Self.spacesNote)
+            return WindowMoveMessage(
+                title: strings(.moveFailedTitle), message: strings.count(n, one: .moveFailedOne, many: .moveFailedMany) + spaces)
         case .nothingToMove:
-            WindowMoveMessage(title: "Nada para trazer", message: "Não há janelas na tela do iPad." + Self.spacesNote)
+            return WindowMoveMessage(title: strings(.nothingToBringTitle), message: strings(.nothingToBringMessage) + spaces)
         case .sourceDisplayMissing:
-            WindowMoveMessage(
-                title: "Monitor 1024 × 768 não encontrado",
-                message: "Sem o monitor do iPad não há janelas para trazer. Veja o item Ajuda… do menu.")
+            return WindowMoveMessage(title: strings(.monitorMissing), message: strings(.noMonitorMessage))
         case .unreadable:
-            WindowMoveMessage(
-                title: "Não consegui ler as janelas",
-                message: "Não consegui ler as janelas de alguns apps. Tente de novo.")
+            return WindowMoveMessage(title: strings(.unreadableTitle), message: strings(.unreadableMessage))
         case .notTrusted:
-            WindowMoveMessage(
-                title: "Precisa da permissão de Acessibilidade",
-                message: "Para mover janelas de outros apps o Tagpane precisa da permissão de Acessibilidade. "
-                    + "Ative em Ajustes do Sistema › Privacidade e Segurança › Acessibilidade e tente de novo.")
+            return WindowMoveMessage(title: strings(.accessibilityTitle), message: strings(.accessibilityMessage))
         }
     }
 }

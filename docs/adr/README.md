@@ -14,5 +14,6 @@ Short records (Context, Decision, Consequences) of the decisions that shape Tagp
 | 0008 | [Hardened runtime with `disable-library-validation`](0008-hardened-runtime-disable-library-validation.md) | Accepted | 2026-12-10 |
 | 0009 | [Accessibility permission only on demand](0009-accessibility-on-demand.md) | Accepted | 2026-12-10 |
 | 0010 | [Swift Testing on Command Line Tools without `unsafeFlags`](0010-swift-testing-without-unsafeflags.md) | Accepted | 2026-12-10 |
+| 0011 | [Localization (en, pt-BR) without Xcode catalogs](0011-localization-without-xcode.md) | Accepted | 2026-12-11 |
 
 Sources: `docs/plano-produto.md`, `docs/spike/`, `docs/security.md`, `docs/reviews/`. A new ADR takes the next number; a changed decision gets a new ADR and the old one is marked Superseded.

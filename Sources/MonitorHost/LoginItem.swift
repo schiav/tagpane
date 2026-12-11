@@ -1,4 +1,5 @@
 import Foundation
+import MonitorCore
 import ServiceManagement
 
 /// Login-item state, mirroring `SMAppService.Status` so the logic is testable without the system service.
@@ -36,16 +37,16 @@ public struct SystemLoginItemService: LoginItemService {
     public func openLoginItemsSettings() { SMAppService.openSystemSettingsLoginItems() }
 }
 
-/// Menu item text and checkmark for "Iniciar com o macOS" (pt-BR, as in the prototype).
+/// Menu item text and checkmark for "Open at login".
 public struct LoginItemPresentation: Equatable, Sendable {
     public let title: String
     public let checked: Bool
 
-    public static func make(_ state: LoginItemState) -> LoginItemPresentation {
+    public static func make(_ state: LoginItemState, strings: Strings = .current) -> LoginItemPresentation {
         switch state {
-        case .enabled: .init(title: "Iniciar com o macOS", checked: true)
-        case .requiresApproval: .init(title: "Aprovar em Itens de Início…", checked: false)
-        case .notRegistered, .notFound: .init(title: "Iniciar com o macOS", checked: false)
+        case .enabled: .init(title: strings(.menuLoginStart), checked: true)
+        case .requiresApproval: .init(title: strings(.menuLoginApprove), checked: false)
+        case .notRegistered, .notFound: .init(title: strings(.menuLoginStart), checked: false)
         }
     }
 }
@@ -89,7 +90,7 @@ public struct LoginItemController: Sendable {
         case .requiresApproval:
             service.openLoginItemsSettings()
             return .needsApproval
-        case .notRegistered, .notFound: return .failed("O macOS não registrou o item de início.")
+        case .notRegistered, .notFound: return .failed("macOS did not register the login item.")
         }
     }
 }

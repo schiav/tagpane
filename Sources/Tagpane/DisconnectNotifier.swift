@@ -1,14 +1,15 @@
 import Foundation
+import MonitorCore
 import UserNotifications
 
-/// Posts the "iPad desconectou" notification with a "Trazer janelas" button (P53b).
+/// Posts the "iPad disconnected" notification with a "Bring windows" button (P53b).
 /// The notification permission is requested the first time a notice is about to be shown, never at launch.
 @MainActor
 final class DisconnectNotifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated static let categoryID = "com.schiav.tagpane.ipad-dropped"
     nonisolated static let bringActionID = "com.schiav.tagpane.bring-windows"
 
-    /// Runs on the main actor when the user clicks "Trazer janelas".
+    /// Runs on the main actor when the user clicks "Bring windows".
     var onBringWindows: @MainActor () -> Void = {}
 
     /// UNUserNotificationCenter needs a real bundle; `swift run` binaries have none.
@@ -20,7 +21,7 @@ final class DisconnectNotifier: NSObject, UNUserNotificationCenterDelegate {
     func prepare() {
         guard let center else { return }
         center.delegate = self
-        let bring = UNNotificationAction(identifier: Self.bringActionID, title: "Trazer janelas", options: [])
+        let bring = UNNotificationAction(identifier: Self.bringActionID, title: Strings.current(.notifyBringAction), options: [])
         center.setNotificationCategories([
             UNNotificationCategory(identifier: Self.categoryID, actions: [bring], intentIdentifiers: [], options: []),
         ])
@@ -32,8 +33,8 @@ final class DisconnectNotifier: NSObject, UNUserNotificationCenterDelegate {
             // Asks only while the status is undetermined; afterwards it just returns the stored answer.
             guard (try? await center.requestAuthorization(options: [.alert])) == true else { return }
             let content = UNMutableNotificationContent()
-            content.title = "O iPad desconectou"
-            content.body = "Janelas que ficaram na tela do iPad podem estar fora de alcance."
+            content.title = Strings.current(.notifyTitle)
+            content.body = Strings.current(.notifyBody)
             content.categoryIdentifier = Self.categoryID
             // One per drop: the same identifier replaces a stale one.
             let request = UNNotificationRequest(identifier: "ipad-dropped", content: content, trigger: nil)

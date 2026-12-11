@@ -11,7 +11,7 @@ import Testing
         let notAfter = now.addingTimeInterval(200 * 86_400)
         let n = NetworkPreferences.make(
             server: .running(host: "example-mac.local", port: 8443, certificateNotAfter: notAfter),
-            interface: iface, caFileExists: true, now: now)
+            interface: iface, caFileExists: true, now: now, strings: .ptBR)
         #expect(n.address == "https://example-mac.local:8443")
         #expect(n.qrPayload == "https://example-mac.local:8443")
         #expect(n.networkLine == "en1 · 192.0.2.10")
@@ -24,7 +24,7 @@ import Testing
 
     @Test func addressUsesTheLocalNameAndKeepsTheIPAsSecondaryInfo() {
         let server = ServerStatus.running(host: "192.0.2.10", port: 8443, certificateNotAfter: nil)
-        let n = NetworkPreferences.make(server: server, interface: iface, caFileExists: true, now: now, localName: "example-mac.local")
+        let n = NetworkPreferences.make(server: server, interface: iface, caFileExists: true, now: now, localName: "example-mac.local", strings: .ptBR)
         #expect(n.address == "https://example-mac.local:8443")
         #expect(n.qrPayload == "https://example-mac.local:8443")
         #expect(n.networkLine == "en1 · 192.0.2.10")
@@ -37,19 +37,19 @@ import Testing
     @Test func expiringAndExpiredCertificatesPointToRenewal() {
         let soon = NetworkPreferences.make(
             server: .running(host: "h.local", port: 8443, certificateNotAfter: now.addingTimeInterval(5 * 86_400 + 60)),
-            interface: iface, caFileExists: true, now: now)
+            interface: iface, caFileExists: true, now: now, strings: .ptBR)
         #expect(soon.certificateLine.hasPrefix("vence em 5 dias · até "))
         #expect(soon.certificateNeedsRenewal)
         #expect(soon.renewHint == "Como renovar: no Terminal, rode Scripts/setup-tls.sh --renew e instale a nova autoridade no iPad.")
         let expired = NetworkPreferences.make(
             server: .running(host: "h.local", port: 8443, certificateNotAfter: now.addingTimeInterval(-10)),
-            interface: iface, caFileExists: true, now: now)
+            interface: iface, caFileExists: true, now: now, strings: .ptBR)
         #expect(expired.certificateLine.hasPrefix("vencido em "))
         #expect(expired.certificateNeedsRenewal)
     }
 
     @Test func notRunningHasNoAddressOrQr() {
-        let n = NetworkPreferences.make(server: .starting, interface: nil, caFileExists: false, now: now)
+        let n = NetworkPreferences.make(server: .starting, interface: nil, caFileExists: false, now: now, strings: .ptBR)
         #expect(n.address == nil)
         #expect(n.qrPayload == nil)
         #expect(n.addressLine == "Aguardando o servidor…")
@@ -66,8 +66,8 @@ import Testing
 
 @Suite struct AboutPreferencesTests {
     @Test func versionLine() {
-        #expect(AboutPreferences.versionLine(version: "1.0.0", build: "42") == "Versão 1.0.0 (42)")
-        #expect(AboutPreferences.versionLine(version: nil, build: nil) == "Versão de desenvolvimento")
+        #expect(AboutPreferences.versionLine(version: "1.0.0", build: "42", strings: .ptBR) == "Versão 1.0.0 (42)")
+        #expect(AboutPreferences.versionLine(version: nil, build: nil, strings: .ptBR) == "Versão de desenvolvimento")
     }
 
     @Test func licensesListEveryResolvedDependency() {
@@ -79,7 +79,7 @@ import Testing
     }
 
     @Test func staticTexts() {
-        #expect(AboutPreferences.tagline == "Transforma um iPad antigo em segundo monitor do Mac, pelo Wi-Fi.")
-        #expect(AboutPreferences.licensesTitle == "Licenças de terceiros…")
+        #expect(AboutPreferences.tagline(.ptBR) == "Transforma um iPad antigo em segundo monitor do Mac, pelo Wi-Fi.")
+        #expect(AboutPreferences.licensesTitle(.ptBR) == "Licenças de terceiros…")
     }
 }

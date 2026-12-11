@@ -94,17 +94,17 @@ final class FakeAccessibility: AccessibilityGateway, @unchecked Sendable {
     }
 
     @Test func resultMessagesAreInPortuguese() {
-        #expect(WindowMoveMessage.make(.moved(1)).message.hasPrefix("1 janela foi trazida para a tela principal."))
-        #expect(WindowMoveMessage.make(.moved(3)).message.hasPrefix("3 janelas foram trazidas para a tela principal."))
-        #expect(WindowMoveMessage.make(.nothingToMove).message.hasPrefix("Não há janelas na tela do iPad."))
-        #expect(WindowMoveMessage.make(.failed(2)).message.hasPrefix("Não consegui mover 2 janelas."))
-        #expect(WindowMoveMessage.make(.failed(1)).message.hasPrefix("Não consegui mover 1 janela."))
+        #expect(WindowMoveMessage.make(.moved(1), strings: .ptBR).message.hasPrefix("1 janela foi trazida para a tela principal."))
+        #expect(WindowMoveMessage.make(.moved(3), strings: .ptBR).message.hasPrefix("3 janelas foram trazidas para a tela principal."))
+        #expect(WindowMoveMessage.make(.nothingToMove, strings: .ptBR).message.hasPrefix("Não há janelas na tela do iPad."))
+        #expect(WindowMoveMessage.make(.failed(2), strings: .ptBR).message.hasPrefix("Não consegui mover 2 janelas."))
+        #expect(WindowMoveMessage.make(.failed(1), strings: .ptBR).message.hasPrefix("Não consegui mover 1 janela."))
         // R-M6 M2: every result alert says that other Spaces are not covered.
         for r in [WindowMoveResult.moved(2), .nothingToMove, .failed(1)] {
-            #expect(WindowMoveMessage.make(r).message.hasSuffix("Janelas em outros Espaços não são movidas."))
+            #expect(WindowMoveMessage.make(r, strings: .ptBR).message.hasSuffix("Janelas em outros Espaços não são movidas."))
         }
-        #expect(WindowMoveMessage.make(.sourceDisplayMissing).title == "Monitor 1024 × 768 não encontrado")
-        let denied = WindowMoveMessage.make(.notTrusted)
+        #expect(WindowMoveMessage.make(.sourceDisplayMissing, strings: .ptBR).title == "Monitor 1024 × 768 não encontrado")
+        let denied = WindowMoveMessage.make(.notTrusted, strings: .ptBR)
         #expect(denied.message.contains("Privacidade e Segurança"))
         #expect(denied.message.contains("Acessibilidade"))
     }
@@ -154,7 +154,7 @@ final class FakeAccessibility: AccessibilityGateway, @unchecked Sendable {
     }
 
     @Test func unreadableMessageIsInPortuguese() {
-        let t = WindowMoveMessage.make(.unreadable)
+        let t = WindowMoveMessage.make(.unreadable, strings: .ptBR)
         #expect(t.message == "Não consegui ler as janelas de alguns apps. Tente de novo.")
         #expect(!t.title.isEmpty)
     }

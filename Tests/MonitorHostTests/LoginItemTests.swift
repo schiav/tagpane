@@ -21,11 +21,11 @@ private struct Boom: Error {}
 
 @Suite struct LoginItemTests {
     @Test func presentationFollowsState() {
-        #expect(LoginItemPresentation.make(.notRegistered) == .init(title: "Iniciar com o macOS", checked: false))
-        #expect(LoginItemPresentation.make(.enabled) == .init(title: "Iniciar com o macOS", checked: true))
+        #expect(LoginItemPresentation.make(.notRegistered, strings: .ptBR) == .init(title: "Iniciar com o macOS", checked: false))
+        #expect(LoginItemPresentation.make(.enabled, strings: .ptBR) == .init(title: "Iniciar com o macOS", checked: true))
         // Waiting for approval: not checked, and the title tells the user where to go.
-        #expect(LoginItemPresentation.make(.requiresApproval) == .init(title: "Aprovar em Itens de Início…", checked: false))
-        #expect(LoginItemPresentation.make(.notFound) == .init(title: "Iniciar com o macOS", checked: false))
+        #expect(LoginItemPresentation.make(.requiresApproval, strings: .ptBR) == .init(title: "Aprovar em Itens de Início…", checked: false))
+        #expect(LoginItemPresentation.make(.notFound, strings: .ptBR) == .init(title: "Iniciar com o macOS", checked: false))
     }
 
     @Test func toggleEnablesWhenOff() {

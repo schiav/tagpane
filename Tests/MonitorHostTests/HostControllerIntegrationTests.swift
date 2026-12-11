@@ -447,7 +447,7 @@ private func lanIP() -> String? {
         await h.start()
         #expect(h.status == .failed(.noLocalNetwork))
         #expect(appLog(log).contains("\"server_start_failed\"") && appLog(log).contains("NO_LOCAL_NETWORK"))
-        #expect(ServerStartIssue.noLocalNetwork.message.contains("Sem rede local"))
+        #expect(ServerStartIssue.noLocalNetwork.message(.ptBR).contains("Sem rede local"))
     }
 
     @Test func invalidBindLogsTheCodeButNeverTheIP() async throws {

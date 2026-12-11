@@ -353,12 +353,12 @@ struct SessionFixture {
     @Test func portInUseMessageIsClearAndNamesThePortAndThePOC() {
         let issue = ServerStartIssue.portInUse(8443)
         #expect(issue.code == "PORT_IN_USE")
-        #expect(issue.message.contains("8443") && issue.message.contains("POC"))
+        #expect(issue.message(.ptBR).contains("8443") && issue.message(.ptBR).contains("POC"))
     }
 
     @Test func otherIssuesHaveAMessage() {
-        #expect(!ServerStartIssue.invalidBind("x").message.isEmpty)
-        #expect(ServerStartIssue.tlsFiles("/p").message.contains("/p"))
-        #expect(!ServerStartIssue.other("boom").message.isEmpty)
+        #expect(!ServerStartIssue.invalidBind("x").message(.ptBR).isEmpty)
+        #expect(ServerStartIssue.tlsFiles("/p").message(.ptBR).contains("/p"))
+        #expect(!ServerStartIssue.other("boom").message(.ptBR).isEmpty)
     }
 }

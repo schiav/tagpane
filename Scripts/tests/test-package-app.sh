@@ -114,6 +114,10 @@ else
   KAPP="$D/Tagpane.app"; KBIN="$KAPP/Contents/MacOS/Tagpane"
   # K0: P15 bundle identifier
   KID=$(plutil -extract CFBundleIdentifier raw "$KAPP/Contents/Info.plist" 2>&1); [[ "$KID" == "com.schiav.tagpane" ]] && ok "K0: CFBundleIdentifier is com.schiav.tagpane" || bad "K0: wrong CFBundleIdentifier ($KID)"
+  # K0a: the system dialogs follow the user's language (en base, pt-BR); see docs/adr/0011
+  KREGION=$(plutil -extract CFBundleDevelopmentRegion raw "$KAPP/Contents/Info.plist" 2>&1)
+  KLOCS=$(plutil -extract CFBundleLocalizations json -o - "$KAPP/Contents/Info.plist" 2>&1)
+  [[ "$KREGION" == "en" && "$KLOCS" == '["en","pt-BR"]' ]] && ok "K0a: CFBundleDevelopmentRegion=en, CFBundleLocalizations=[en, pt-BR]" || bad "K0a: wrong localization keys ($KREGION $KLOCS)"
   # K0b: Sentinel L3 - nothing in the bundle is group/world-writable (built under umask 002 to make this meaningful)
   GW=$(find "$KAPP" ! -type l -perm +022 2>/dev/null | head -3)
   [[ -z "$GW" ]] && ok "K0b: bundle has no group/world-writable entries" || bad "K0b: group/world-writable entries: $GW"

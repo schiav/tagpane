@@ -68,7 +68,7 @@ import Testing
     @Test func invalidTLSMapsToTLSRequiredWithClearMessage() {
         let issue = ServerStartIssue.tlsInvalid("/x/tls")
         #expect(issue.code == "TLS_REQUIRED")
-        #expect(issue.message.contains("inválidos") && issue.message.contains("/x/tls"))
-        #expect(issue.message.contains("setup-tls.sh"))
+        #expect(issue.message(.ptBR).contains("inválidos") && issue.message(.ptBR).contains("/x/tls"))
+        #expect(issue.message(.ptBR).contains("setup-tls.sh"))
     }
 }

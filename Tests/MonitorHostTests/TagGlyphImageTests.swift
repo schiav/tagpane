@@ -23,10 +23,10 @@ import Testing
     @Test func everyGlyphIsA26x16TemplateWithItsDescription() throws {
         #expect(TagGlyphImage.size == NSSize(width: 26, height: 16))
         for glyph in StatusGlyph.allCases {
-            let image = TagGlyphImage.image(for: glyph, accessibilityDescription: glyph.accessibilityDescription)
+            let image = TagGlyphImage.image(for: glyph, accessibilityDescription: glyph.accessibilityDescription(.ptBR))
             #expect(image.isTemplate)
             #expect(image.size == NSSize(width: 26, height: 16))
-            #expect(image.accessibilityDescription == glyph.accessibilityDescription)
+            #expect(image.accessibilityDescription == glyph.accessibilityDescription(.ptBR))
             #expect(try ink(image) > 50, "\(glyph) draws something")
         }
     }

@@ -49,17 +49,17 @@ public enum MonitorStatus: Equatable, Sendable {
             pixelHeight: Int((d.height * d.scaleFactor).rounded()))
     }
 
-    public var menuLine: String? {
+    public func menuLine(_ strings: Strings = .current) -> String? {
         switch self {
         case .ready: nil
-        case .missing: "Monitor 1024 × 768 não encontrado"
-        case .wrongResolution(_, let w, let h): "Resolução do monitor: \(w) × \(h)"
+        case .missing: strings(.monitorMissing)
+        case .wrongResolution(_, let w, let h): strings(.monitorResolution, w, h)
         }
     }
 
-    public static let fixTitle = "Corrigir para 1024 × 768"
-    public static let helpTitle = "Ajuda…"
-    public static let helpMessage = "Conecte o adaptador HDMI ao Mac. Se você usou “Parar de Estender”, reinicie o Mac."
+    public static func fixTitle(_ strings: Strings = .current) -> String { strings(.monitorFix) }
+    public static func helpTitle(_ strings: Strings = .current) -> String { strings(.monitorHelpTitle) }
+    public static func helpMessage(_ strings: Strings = .current) -> String { strings(.monitorHelpMessage) }
 }
 
 /// Menu bar icon, one per state (the state never depends on color alone). Pure; the app draws the tag (`TagGlyphImage`,
@@ -67,14 +67,14 @@ public enum MonitorStatus: Equatable, Sendable {
 public enum StatusGlyph: String, Equatable, Sendable, CaseIterable {
     case idle, live, ask, busy, warn, offline
 
-    public var accessibilityDescription: String {
+    public func accessibilityDescription(_ strings: Strings = .current) -> String {
         switch self {
-        case .idle: "Tagpane: pronto"
-        case .live: "Tagpane: transmitindo"
-        case .ask: "Tagpane: um iPad pede acesso"
-        case .busy: "Tagpane: conectando"
-        case .warn: "Tagpane: requer atenção"
-        case .offline: "Tagpane: sem rede local"
+        case .idle: strings(.glyphIdle)
+        case .live: strings(.glyphLive)
+        case .ask: strings(.glyphAsk)
+        case .busy: strings(.glyphBusy)
+        case .warn: strings(.glyphWarn)
+        case .offline: strings(.glyphOffline)
         }
     }
 }

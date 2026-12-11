@@ -9,6 +9,8 @@ import ScreenCaptureKit
 // main.swift roda no main actor; o AppDelegate é @MainActor.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    /// UI language, read from the system once at launch.
+    private static let tr = Strings.current
     private var statusItem: NSStatusItem?
     private var host: HostController?
     private var networkWatcher: NetworkWatcher?
@@ -19,22 +21,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let pinLineItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let certLineItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let monitorLineItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let monitorHelpItem = NSMenuItem(title: MonitorStatus.helpTitle, action: #selector(showMonitorHelp), keyEquivalent: "")
-    private let monitorFixItem = NSMenuItem(title: MonitorStatus.fixTitle, action: #selector(fixMonitorResolution), keyEquivalent: "")
-    private let bringWindowsItem = NSMenuItem(title: "Trazer janelas para a tela principal", action: #selector(bringWindows), keyEquivalent: "")
+    private let monitorHelpItem = NSMenuItem(title: MonitorStatus.helpTitle(AppDelegate.tr), action: #selector(showMonitorHelp), keyEquivalent: "")
+    private let monitorFixItem = NSMenuItem(title: MonitorStatus.fixTitle(AppDelegate.tr), action: #selector(fixMonitorResolution), keyEquivalent: "")
+    private let bringWindowsItem = NSMenuItem(title: AppDelegate.tr(.menuBringWindows), action: #selector(bringWindows), keyEquivalent: "")
     private let windowMover = WindowMover(gateway: SystemAccessibilityGateway(), logFile: AppDelegate.paths.appLog)
     private let disconnectNotifier = DisconnectNotifier()
     private var monitorStatus: MonitorStatus = .ready
     private var monitorCheckedAt = Date.distantPast
     private var monitorRefresh: MonitorRefreshCoordinator?
     private var screenObserver: NSObjectProtocol?
-    private let approveItem = NSMenuItem(title: "Aprovar", action: #selector(approve), keyEquivalent: "")
-    private let rejectItem = NSMenuItem(title: "Recusar", action: #selector(reject), keyEquivalent: "")
-    private let pairItem = NSMenuItem(title: "Parear novo iPad…", action: #selector(pairNewDevice), keyEquivalent: "")
-    private let devicesItem = NSMenuItem(title: "Aparelhos", action: nil, keyEquivalent: "")
-    private let loginItem = NSMenuItem(title: "Iniciar com o macOS", action: #selector(toggleLoginItem), keyEquivalent: "")
-    private let preferencesItem = NSMenuItem(title: "Preferências…", action: #selector(showPreferences), keyEquivalent: ",")
-    private let firstStepsItem = NSMenuItem(title: "Primeiros passos…", action: #selector(showFirstSteps), keyEquivalent: "")
+    private let approveItem = NSMenuItem(title: AppDelegate.tr(.menuApprove), action: #selector(approve), keyEquivalent: "")
+    private let rejectItem = NSMenuItem(title: AppDelegate.tr(.menuReject), action: #selector(reject), keyEquivalent: "")
+    private let pairItem = NSMenuItem(title: AppDelegate.tr(.menuPairNew), action: #selector(pairNewDevice), keyEquivalent: "")
+    private let devicesItem = NSMenuItem(title: AppDelegate.tr(.menuDevices), action: nil, keyEquivalent: "")
+    private let loginItem = NSMenuItem(title: AppDelegate.tr(.menuLoginStart), action: #selector(toggleLoginItem), keyEquivalent: "")
+    private let preferencesItem = NSMenuItem(title: AppDelegate.tr(.menuPreferences), action: #selector(showPreferences), keyEquivalent: ",")
+    private let firstStepsItem = NSMenuItem(title: AppDelegate.tr(.menuFirstSteps), action: #selector(showFirstSteps), keyEquivalent: "")
     private let loginController = LoginItemController()
     /// Login-item status and Screen Recording permission, re-read only on events (never on the 0.25 s tick).
     private let systemState = SystemStateCache(gateway: LiveSystemStateGateway())
@@ -47,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pairAfterStop = false
     /// Última apresentação aplicada ao menu (`apply` só toca no que mudou em relação a ela).
     private var lastApplied: MenuPresentation?
-    private let stopItem = NSMenuItem(title: "Parar", action: #selector(stopSession), keyEquivalent: "")
+    private let stopItem = NSMenuItem(title: AppDelegate.tr(.menuStop), action: #selector(stopSession), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -84,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         firstStepsItem.target = self
         menu.addItem(firstStepsItem)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Sair", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: Self.tr(.menuQuit), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
         do { do { try Self.paths.migrateLegacyData() } catch { FileHandle.standardError.write(Data("legacy data migration failed (will retry next launch): \(error)\n".utf8)) }; try Self.paths.prepare() } catch { FileHandle.standardError.write(Data("failed to prepare \(Self.paths.dataDirectory.path): \(error)\n".utf8)) }
@@ -163,10 +165,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setGlyph(_ glyph: StatusGlyph, on item: NSStatusItem) {
         guard let button = item.button else { return }
         // F-GP3: the Tagpane tag drawn in code (template), with a small variation per state.
-        button.image = TagGlyphImage.image(for: glyph, accessibilityDescription: glyph.accessibilityDescription)
+        let description = glyph.accessibilityDescription(Self.tr)
+        button.image = TagGlyphImage.image(for: glyph, accessibilityDescription: description)
         button.title = ""
-        button.setAccessibilityLabel(glyph.accessibilityDescription)
-        button.toolTip = glyph.accessibilityDescription
+        button.setAccessibilityLabel(description)
+        button.toolTip = description
     }
 
     /// Re-reads the displays at most once per second (refresh runs 4 times a second).
@@ -236,8 +239,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSWorkspace.shared.activateFileViewerSelecting([copy])
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Não foi possível exportar o certificado"
-            alert.informativeText = "O arquivo tagpane-ca.crt não passou na verificação (\(error)). Rode Scripts/setup-tls.sh --renew."
+            alert.messageText = Self.tr(.exportCAFailedTitle)
+            alert.informativeText = Self.tr(.exportCAFailedMessage, error)
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
             NSApp.activate(ignoringOtherApps: true)
@@ -262,7 +265,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MenuPresentation.make(
             server: status, session: state, sendFps: host.sendFps,
             devices: host.session.deviceList(), pairingRequested: pairingRequested,
-            monitor: currentMonitorStatus(), screenPermissionDenied: systemState.snapshot().permission != .granted)
+            monitor: currentMonitorStatus(), screenPermissionDenied: systemState.snapshot().permission != .granted,
+            strings: Self.tr)
     }
 
     private func apply(_ m: MenuPresentation) {
@@ -291,7 +295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if changed.contains(.reject) { rejectItem.isEnabled = m.canReject }
         if changed.contains(.pair) { pairItem.isEnabled = m.canPairNew }
         if changed.contains(.devices) { rebuildDevicesMenu(m) }
-        let login = LoginItemPresentation.make(systemState.snapshot().login)
+        let login = LoginItemPresentation.make(systemState.snapshot().login, strings: Self.tr)
         if loginItem.title != login.title { loginItem.title = login.title }
         let loginState: NSControl.StateValue = login.checked ? .on : .off
         if loginItem.state != loginState { loginItem.state = loginState }
@@ -307,8 +311,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func showMonitorHelp() {
         let alert = NSAlert()
-        alert.messageText = "Monitor 1024 × 768 não encontrado"
-        alert.informativeText = MonitorStatus.helpMessage
+        alert.messageText = Self.tr(.monitorMissing)
+        alert.informativeText = MonitorStatus.helpMessage(Self.tr)
         alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
@@ -322,8 +326,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try DisplayResolutionFixer.fix(displayID: id, using: CoreGraphicsDisplayModeSwitcher())
         } catch {
             let alert = NSAlert()
-            alert.messageText = "Não foi possível corrigir a resolução"
-            alert.informativeText = error.message
+            alert.messageText = Self.tr(.fixFailedTitle)
+            alert.informativeText = error.message(Self.tr)
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
             NSApp.activate(ignoringOtherApps: true)
@@ -360,7 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func bringWindows() {
         guard let g = windowGeometry() else { return }
         if !windowMover.isTrusted { windowMover.requestAccess() }
-        let text = WindowMoveMessage.make(windowMover.moveWindows(from: g.source, to: g.destination))
+        let text = WindowMoveMessage.make(windowMover.moveWindows(from: g.source, to: g.destination), strings: Self.tr)
         let alert = NSAlert()
         alert.messageText = text.title
         alert.informativeText = text.message
@@ -375,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let host else { return }
         if lastApplied?.pairNeedsConfirmation == true {
             // F-GP3b: a session is active; pairing another iPad ends it, so ask first.
-            let text = PairReplaceConfirmation.make()
+            let text = PairReplaceConfirmation.make(strings: Self.tr)
             let alert = NSAlert()
             alert.messageText = text.message
             alert.alertStyle = .warning
@@ -448,7 +452,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func confirmAndForget(deviceId id: String) {
         guard let host,
               let device = host.session.deviceList().first(where: { $0.deviceId == id }) else { return }
-        let text = ForgetConfirmation.make(label: device.label)
+        let text = ForgetConfirmation.make(label: device.label, strings: Self.tr)
         let alert = NSAlert()
         alert.messageText = text.title
         alert.informativeText = text.message

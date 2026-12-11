@@ -18,13 +18,16 @@ public enum LANBindError: Error, Equatable, Sendable, CustomStringConvertible {
         }
     }
 
-    public var description: String {
+    /// Shown in the menu (as the detail of `ServerStartIssue.invalidBind`) and by `monitor-serve`.
+    public func message(_ strings: Strings = .current) -> String {
         switch self {
-        case .reservedRange(let a): "IP \(a) é de faixa reservada (0/8, 127/8, 169.254/16 ou 240/4); use o IP da LAN do Mac."
-        case .notPrivate(let a): "IP \(a) não é privado (RFC 1918: 10/8, 172.16/12, 192.168/16); o servidor só atende na LAN."
-        case .notOnLocalInterface(let a): "IP \(a) não pertence a nenhuma interface deste Mac; confira a rede (Wi-Fi/Ethernet) e o IP configurado."
+        case .reservedRange(let a): strings(.bindReserved, a)
+        case .notPrivate(let a): strings(.bindNotPrivate, a)
+        case .notOnLocalInterface(let a): strings(.bindNotLocal, a)
         }
     }
+
+    public var description: String { message() }
 }
 
 /// Configuração pura do servidor: host IPv4 literal, porta e caminhos PEM de TLS.

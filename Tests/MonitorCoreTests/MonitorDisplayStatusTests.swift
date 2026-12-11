@@ -36,9 +36,9 @@ import Testing
         #expect(MonitorStatus.evaluate(displays: [primary, cand(2, x: 0, w: 1440, h: 900, scale: 1)], primaryID: 1) == .missing)
         let wrong = MonitorStatus.evaluate(displays: [primary, cand(2, x: 1440, w: 1920, h: 1080, scale: 2)], primaryID: 1)
         #expect(wrong == .wrongResolution(displayID: 2, pixelWidth: 3840, pixelHeight: 2160))
-        #expect(wrong.menuLine == "Resolução do monitor: 3840 × 2160")
-        #expect(MonitorStatus.missing.menuLine == "Monitor 1024 × 768 não encontrado")
-        #expect(MonitorStatus.ready.menuLine == nil)
+        #expect(wrong.menuLine(.ptBR) == "Resolução do monitor: 3840 × 2160")
+        #expect(MonitorStatus.missing.menuLine(.ptBR) == "Monitor 1024 × 768 não encontrado")
+        #expect(MonitorStatus.ready.menuLine(.ptBR) == nil)
     }
 
     @Test func twoUnknownExternalsAreNotGuessed() {
@@ -47,7 +47,7 @@ import Testing
     }
 
     @Test func everyGlyphHasADistinctDescription() {
-        #expect(Set(StatusGlyph.allCases.map(\.accessibilityDescription)).count == StatusGlyph.allCases.count)
-        #expect(StatusGlyph.allCases.allSatisfy { !$0.accessibilityDescription.isEmpty })
+        #expect(Set(StatusGlyph.allCases.map { $0.accessibilityDescription(.ptBR) }).count == StatusGlyph.allCases.count)
+        #expect(StatusGlyph.allCases.allSatisfy { !$0.accessibilityDescription(.ptBR).isEmpty })
     }
 }

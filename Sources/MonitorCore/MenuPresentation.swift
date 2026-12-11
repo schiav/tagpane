@@ -19,16 +19,16 @@ public enum CertificateExpiry: Equatable, Sendable {
         return days <= warningDays ? .expiresSoon(days: days) : .valid
     }
 
-    /// Menu text (pt-BR, as in the prototype); nil when there is nothing to warn about.
-    public var menuLine: String? {
+    /// Menu text; nil when there is nothing to warn about.
+    public func menuLine(_ strings: Strings = .current) -> String? {
         switch self {
         case .unknown, .valid: nil
-        case .expired: "Certificado vencido"
+        case .expired: strings(.certExpired)
         case .expiresSoon(let days):
             switch days {
-            case 0: "Certificado vence hoje"
-            case 1: "Certificado vence em 1 dia"
-            default: "Certificado vence em \(days) dias"
+            case 0: strings(.certExpiresToday)
+            case 1: strings(.certExpiresOneDay)
+            default: strings(.certExpiresDays, days)
             }
         }
     }
@@ -42,7 +42,7 @@ public enum ServerStatus: Equatable, Sendable {
     case failed(ServerStartIssue)
 }
 
-/// One remembered device in the "Aparelhos" submenu.
+/// One remembered device in the "Devices" submenu.
 public struct DeviceMenuItem: Equatable, Sendable {
     public let deviceId: String
     public let title: String
@@ -50,29 +50,29 @@ public struct DeviceMenuItem: Equatable, Sendable {
     public let lastAccessLine: String
     /// This device is the one connected right now.
     public let connected: Bool
-    /// "Conectado agora" for the connected device, nil otherwise (the green dot comes from the UI, not from the text).
-    public var connectedLine: String? { connected ? Self.connectedMark : nil }
+    /// "Connected now" for the connected device, nil otherwise (the green dot comes from the UI, not from the text).
+    public let connectedLine: String?
 
-    public static let connectedMark = "Conectado agora"
+    public static func connectedMark(_ strings: Strings = .current) -> String { strings(.connectedNow) }
 
-    static func make(_ r: DeviceRecord, now: Date, connected: Bool = false) -> DeviceMenuItem {
+    static func make(_ r: DeviceRecord, now: Date, connected: Bool = false, strings: Strings = .current) -> DeviceMenuItem {
         DeviceMenuItem(
             deviceId: r.deviceId, title: r.label,
-            lastAccessLine: "Visto por último: \(elapsedText(lastSeenAtMs: r.lastSeenAt, now: now))",
-            connected: connected)
+            lastAccessLine: strings(.lastSeen, elapsedText(lastSeenAtMs: r.lastSeenAt, now: now, strings: strings)),
+            connected: connected, connectedLine: connected ? connectedMark(strings) : nil)
     }
 
-    /// "agora" / "há 5 min" / "há 3 h" / "ontem" / "há 2 dias" (pt-BR), shared with the Preferences list.
-    public static func elapsedText(lastSeenAtMs: Int, now: Date) -> String {
+    /// "just now" / "5 min ago" / "3 h ago" / "yesterday" / "2 days ago", shared with the Preferences list.
+    public static func elapsedText(lastSeenAtMs: Int, now: Date, strings: Strings = .current) -> String {
         let nowMs = Int(now.timeIntervalSince1970 * 1000)
         let minutes = max(0, nowMs - lastSeenAtMs) / 60_000
         switch minutes {
-        case 0: return "agora"
-        case 1..<60: return "há \(minutes) min"
-        case 60..<1_440: return "há \(minutes / 60) h"
+        case 0: return strings(.elapsedNow)
+        case 1..<60: return strings(.elapsedMinutes, minutes)
+        case 60..<1_440: return strings(.elapsedHours, minutes / 60)
         default:
             let days = minutes / 1_440
-            return days == 1 ? "ontem" : "há \(days) dias"
+            return days == 1 ? strings(.elapsedYesterday) : strings(.elapsedDays, days)
         }
     }
 }
@@ -84,11 +84,10 @@ public struct ForgetConfirmation: Equatable, Sendable {
     public let confirmButton: String
     public let cancelButton: String
 
-    public static func make(label: String) -> ForgetConfirmation {
+    public static func make(label: String, strings: Strings = .current) -> ForgetConfirmation {
         ForgetConfirmation(
-            title: "Esquecer “\(label)”?",
-            message: "O iPad perde o acesso e volta para a tela Parear. Para usar de novo, será preciso parear com um novo PIN.",
-            confirmButton: "Esquecer", cancelButton: "Cancelar")
+            title: strings(.forgetTitle, label), message: strings(.forgetMessage),
+            confirmButton: strings(.forgetButton), cancelButton: strings(.cancelButton))
     }
 }
 
@@ -98,10 +97,10 @@ public struct PairReplaceConfirmation: Equatable, Sendable {
     public let confirmButton: String
     public let cancelButton: String
 
-    public static func make() -> PairReplaceConfirmation {
+    public static func make(strings: Strings = .current) -> PairReplaceConfirmation {
         PairReplaceConfirmation(
-            message: "Parear outro iPad vai desconectar o iPad atual.",
-            confirmButton: "Desconectar e parear", cancelButton: "Cancelar")
+            message: strings(.pairReplaceMessage), confirmButton: strings(.pairReplaceButton),
+            cancelButton: strings(.cancelButton))
     }
 }
 
@@ -147,10 +146,10 @@ public struct MenuPresentation: Equatable, Sendable {
     public let canShowPin: Bool
     /// The PIN line is shown only after the user asked to pair a new iPad.
     public let pinVisible: Bool
-    /// "Aparelhos" submenu entries, oldest first; `devicesEmptyLine` replaces them when there are none.
+    /// "Devices" submenu entries, oldest first; `devicesEmptyLine` replaces them when there are none.
     public let devices: [DeviceMenuItem]
     public let devicesEmptyLine: String?
-    public let forgetLabel = "Esquecer…"
+    public let forgetLabel: String
     public let canStopSession: Bool
     /// Monitor warning line ("não encontrado" / "Resolução do monitor: W × H"); nil when the monitor is fine.
     public let monitorLine: String?
@@ -164,39 +163,39 @@ public struct MenuPresentation: Equatable, Sendable {
 
     public static func make(server: ServerStatus, session: SessionPublicState, sendFps: Int? = nil,
         devices: [DeviceRecord] = [], pairingRequested: Bool = false, monitor: MonitorStatus = .ready,
-        screenPermissionDenied: Bool = false, now: Date = Date()
+        screenPermissionDenied: Bool = false, now: Date = Date(), strings: Strings = .current
     ) -> MenuPresentation {
         let serverLine: String
         var live = false
         var certificateLine: String?
         switch server {
         case .starting:
-            serverLine = "Iniciando o servidor…"
+            serverLine = strings(.serverStarting)
         case .running(let host, let port, let notAfter):
-            certificateLine = CertificateExpiry.evaluate(notAfter: notAfter, now: now).menuLine
-            serverLine = "Servidor: https://\(host):\(port)"
+            certificateLine = CertificateExpiry.evaluate(notAfter: notAfter, now: now).menuLine(strings)
+            serverLine = strings(.serverRunning, host, port)
             live = true
         case .failed(let issue):
-            serverLine = "\(issue.code): \(issue.message)"
+            serverLine = "\(issue.code): \(issue.message(strings))"
         }
 
         let sessionLine: String
         if let p = session.pending {
             let ua = p.userAgent.isEmpty ? "" : " (\(p.userAgent))"
-            sessionLine = "Pedido de pareamento de \(p.ip)\(ua)"
+            sessionLine = strings(.sessionPairRequest, p.ip, ua)
         } else if session.phase == .streaming {
-            sessionLine = sendFps.map { "Transmitindo, \($0) fps" } ?? "Transmitindo"
+            sessionLine = sendFps.map { strings(.sessionStreamingFps, $0) } ?? strings(.sessionStreaming)
         } else if session.paired {
-            sessionLine = "Pareado, aguardando vídeo"
+            sessionLine = strings(.sessionPairedWaiting)
         } else if let e = session.lastError, session.phase != .sourceReady {
-            sessionLine = "Último erro: \(e.code.rawValue)"
+            sessionLine = strings(.sessionLastError, e.code.rawValue)
         } else {
             switch session.phase {
-            case .sourceReady: sessionLine = "Aguardando o iPad"
-            case .stopping: sessionLine = "Encerrando…"
-            case .idle: sessionLine = live ? "Preparando…" : "Parado"
-            case .negotiating: sessionLine = "Em sessão"
-            case .streaming: sessionLine = sendFps.map { "Transmitindo, \($0) fps" } ?? "Transmitindo"
+            case .sourceReady: sessionLine = strings(.sessionWaiting)
+            case .stopping: sessionLine = strings(.sessionStopping)
+            case .idle: sessionLine = live ? strings(.sessionPreparing) : strings(.sessionStopped)
+            case .negotiating: sessionLine = strings(.sessionActive)
+            case .streaming: sessionLine = sendFps.map { strings(.sessionStreamingFps, $0) } ?? strings(.sessionStreaming)
             }
         }
 
@@ -208,9 +207,9 @@ public struct MenuPresentation: Equatable, Sendable {
         if !pinVisible {
             pinLine = ""
         } else if let pin = session.pin {
-            pinLine = "PIN: \(formatPIN(pin.reveal())) (vale \(PairingSettings().pinTTLms / 60_000) min)"
+            pinLine = strings(.pinLine, formatPIN(pin.reveal()), PairingSettings().pinTTLms / 60_000)
         } else {
-            pinLine = "PIN expirado. Use Parear novo iPad… de novo."
+            pinLine = strings(.pinExpired)
         }
 
         let monitorWarns = monitor != .ready
@@ -240,11 +239,11 @@ public struct MenuPresentation: Equatable, Sendable {
             canPairNew: canPairNew, pairNeedsConfirmation: sessionActive, canShowPin: pairable,
             pinVisible: pinVisible,
             devices: devices.map {
-                DeviceMenuItem.make($0, now: now, connected: session.activeDeviceId == $0.deviceId)
+                DeviceMenuItem.make($0, now: now, connected: session.activeDeviceId == $0.deviceId, strings: strings)
             },
-            devicesEmptyLine: devices.isEmpty ? "Nenhum iPad pareado" : nil,
+            devicesEmptyLine: devices.isEmpty ? strings(.devicesEmpty) : nil, forgetLabel: strings(.menuForget),
             canStopSession: live && session.paired,
-            monitorLine: monitor.menuLine, canShowMonitorHelp: monitor == .missing,
+            monitorLine: monitor.menuLine(strings), canShowMonitorHelp: monitor == .missing,
             fixableDisplayID: fixID, glyph: glyph, canBringWindows: monitor == .ready)
     }
 
