@@ -51,7 +51,11 @@ public struct DeviceRegistry: Sendable, Codable {
     public static let currentVersion = 1
     public static let defaultMaxDevices = 8
     public static let maxLabelLength = 64
-    public static let fallbackLabel = "Dispositivo"
+    /// Stored for a device with no usable name. Presentation resolves it with `Strings.deviceName(_:)`, so the
+    /// stored value never carries a language.
+    public static let fallbackLabel = ""
+    /// Older registries stored this Portuguese word; it is read back as `fallbackLabel`.
+    static let legacyFallbackLabel = "Dispositivo"
 
     public static let wallClockMs: Clock = { Int(Date().timeIntervalSince1970 * 1000) }
     public static let systemRandomBytes: RandomBytes = { n in

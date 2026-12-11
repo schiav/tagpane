@@ -1,5 +1,5 @@
 // Receiver strings (I18N-2): English (base and fallback) and Brazilian Portuguese. ES5, no DOM at load time.
-// The language follows the iPad (`navigator.language`): any `pt*` is pt-BR, everything else is English.
+// The language follows the iPad (`navigator.languages`, else `navigator.language`): the first `en*` or `pt*` entry wins; none is English.
 // Only what the user reads is translated; protocol codes, log events and log fields stay as they are.
 // Static markup uses `data-i18n="key"` (text) and `data-i18n-attr="attr:key;attr2:key2"` (attributes); the
 // English text stays in index.html as the initial content, so a page whose JS fails still reads in English.
@@ -19,7 +19,6 @@
       'status.playing': 'Playing.',
       'status.videoReceived': 'Video received. Starting playback…',
       'status.negotiating': 'Setting up video…',
-      'cap.app': 'Tagpane',
       'cap.status': 'Status',
       'cap.error': 'Error · {code}',
       'cap.diag': 'Diagnostics',
@@ -146,7 +145,6 @@
       'status.playing': 'Reproduzindo.',
       'status.videoReceived': 'Vídeo recebido. Iniciando reprodução…',
       'status.negotiating': 'Negociando vídeo…',
-      'cap.app': 'Tagpane',
       'cap.status': 'Status',
       'cap.error': 'Erro · {code}',
       'cap.diag': 'Diagnóstico',
@@ -272,7 +270,24 @@
     return /^pt([-_]|$)/i.test(String(tag || '')) ? 'pt-BR' : BASE;
   }
 
-  var current = resolve(root.navigator && root.navigator.language);
+  // The first supported tag (en*, pt*) of the ordered list wins; with none, English.
+  function resolveList(tags) {
+    var i, tag;
+    for (i = 0; i < tags.length; i++) {
+      tag = String(tags[i] || '');
+      if (/^pt([-_]|$)/i.test(tag)) { return 'pt-BR'; }
+      if (/^en([-_]|$)/i.test(tag)) { return BASE; }
+    }
+    return BASE;
+  }
+
+  function resolveNavigator(nav) {
+    if (!nav) { return BASE; }
+    if (nav.languages && nav.languages.length) { return resolveList(nav.languages); }
+    return resolve(nav.language);
+  }
+
+  var current = resolveNavigator(root.navigator);
 
   function setLocale(tag) { current = resolve(tag); return current; }
   function locale() { return current; }
@@ -314,6 +329,7 @@
     DICT: DICT,
     BASE: BASE,
     resolve: resolve,
+    resolveNavigator: resolveNavigator,
     setLocale: setLocale,
     locale: locale,
     t: t,

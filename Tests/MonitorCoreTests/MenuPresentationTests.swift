@@ -21,7 +21,7 @@ import Testing
         #expect(!m.pinVisible)
         let asked = MenuPresentation.makePT(server: running, session: state(pin: "123456"), pairingRequested: true)
         #expect(asked.pinVisible)
-        #expect(asked.pinLine == "PIN: 123 456 (vale 5 min)")
+        #expect(asked.pinLine == "Código: 123 456 (vale 5 min)")
         #expect(!m.canApprove && !m.canReject && !m.canStopSession)
         #expect(m.canPairNew && !m.pairNeedsConfirmation)
     }
@@ -60,7 +60,7 @@ import Testing
     @Test func requestedButExpiredPinSaysSo() {
         let m = MenuPresentation.makePT(server: running, session: state(pin: nil), pairingRequested: true)
         #expect(m.pinVisible)
-        #expect(m.pinLine == "PIN expirado. Use Parear novo iPad… de novo.")
+        #expect(m.pinLine == "Código expirado. Use Parear novo iPad… de novo.")
     }
 
     @Test func pinIsNeverVisibleWhilePairedOrPending() {

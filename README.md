@@ -91,8 +91,10 @@ Notes:
 
 1. AirDrop `tagpane-ca.crt` (from the `tls/` folder above) to the iPad, install the profile and turn on full trust for it (Settings → General → About → Certificate Trust Settings).
 2. In Safari on the iPad open `https://<your-mac-name>.local:8443`, then **Share → Add to Home Screen**. Open the new icon: pairing must happen inside the Home Screen app, which has storage separate from Safari.
-3. In the Tagpane menu-bar menu choose **Parear novo iPad…** (the UI is in Portuguese). A 6-digit PIN appears; type it on the iPad.
-4. Choose **Aprovar** in the Mac menu. The iPad stores a credential; from then on, tapping the icon connects with no action on the Mac.
+3. In the Tagpane menu-bar menu choose **Pair new iPad…** (**Parear novo iPad…** in Portuguese). A 6-digit code appears; type it on the iPad.
+
+   The Mac app and the iPad receiver each pick English or Brazilian Portuguese independently (the Mac from its system language list, the iPad from its browser languages), so the two screens can be in different languages.
+4. Choose **Approve** (**Aprovar** in Portuguese) in the Mac menu. The iPad stores a credential; from then on, tapping the icon connects with no action on the Mac.
 
 Remembered devices are listed under **Aparelhos** in the menu, where each can be forgotten.
 

@@ -88,7 +88,7 @@
         timer = root.setTimeout(function () {
           if (done) { return; }
           cleanup();
-          var e = new Error('timeout do ICE gathering');
+          var e = new Error('ICE gathering timed out');
           e.code = 'ICE_FAILED';
           reject(e);
         }, ICE_GATHER_TIMEOUT_MS);

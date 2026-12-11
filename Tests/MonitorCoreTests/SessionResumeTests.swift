@@ -241,7 +241,7 @@ struct ResumeFixture {
     }
 
     @Test func deviceLabelFallsBackToGenericText() {
-        #expect(SessionController.deviceLabel(userAgent: "curl/8") == "Dispositivo")
-        #expect(SessionController.deviceLabel(userAgent: "") == "Dispositivo")
+        #expect(SessionController.deviceLabel(userAgent: "curl/8") == DeviceRegistry.fallbackLabel)
+        #expect(SessionController.deviceLabel(userAgent: "") == DeviceRegistry.fallbackLabel)
     }
 }

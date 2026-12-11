@@ -68,7 +68,7 @@ public enum DevicePreferences {
             let connected = $0.deviceId == connectedDeviceId
             let seen = DeviceMenuItem.elapsedText(lastSeenAtMs: $0.lastSeenAt, now: now, strings: strings)
             return DevicePreferenceRow(
-                deviceId: $0.deviceId, title: $0.label,
+                deviceId: $0.deviceId, title: strings.deviceName($0.label),
                 lastAccess: connected ? DeviceMenuItem.connectedMark(strings) : seen,
                 ip: $0.lastIP.isEmpty ? "—" : $0.lastIP, connected: connected, forgetTitle: strings(.menuForget))
         }

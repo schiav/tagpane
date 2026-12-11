@@ -13,7 +13,7 @@ import Testing
         #expect(WindowMoveMessage.make(.failed(1), strings: .en).message.hasPrefix("Could not move 1 window."))
         #expect(WindowMoveMessage.make(.failed(2), strings: .en).message.hasPrefix("Could not move 2 windows."))
         #expect(WindowMoveMessage.make(.nothingToMove, strings: .en).message.hasSuffix("Windows in other Spaces are not moved."))
-        #expect(WindowMoveMessage.make(.sourceDisplayMissing, strings: .en).title == "1024 × 768 monitor not found")
+        #expect(WindowMoveMessage.make(.sourceDisplayMissing, strings: .en).title == "1024 × 768 display not found")
     }
 
     @Test func loginItemAndPreferencesInEnglish() {

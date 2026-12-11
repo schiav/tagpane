@@ -16,9 +16,35 @@ import Testing
         #expect(AppLanguage.resolve(preferred: []) == .en)
     }
 
+    @Test func firstSupportedPreferenceWins() {
+        #expect(AppLanguage.resolve(preferred: ["fr", "pt-BR"]) == .ptBR)
+        #expect(AppLanguage.resolve(preferred: ["fr", "de"]) == .en)
+        #expect(AppLanguage.resolve(preferred: ["fr", "en-GB", "pt-BR"]) == .en)
+    }
+
     @Test func theFirstPreferenceWins() {
         #expect(AppLanguage.resolve(preferred: ["en-US", "pt-BR"]) == .en)
         #expect(AppLanguage.resolve(preferred: ["pt-BR", "en-US"]) == .ptBR)
+    }
+}
+
+@Suite struct InterpolationAndDeviceNameTests {
+    @Test func interpolationIsSinglePass() {
+        let s = Strings(.en)
+        #expect(s(.sessionPairRequest, "{1}", "ua") == "Pairing request from {1}ua")
+        #expect(s(.sessionPairRequest, "a$&b", "{0}") == "Pairing request from a$&b{0}")
+    }
+
+    @Test func emptyOrLegacyLabelIsResolvedPerLanguage() {
+        #expect(DeviceRegistry.fallbackLabel.isEmpty)
+        #expect(Strings(.en).deviceName("") == "Device")
+        #expect(Strings(.ptBR).deviceName("") == "Dispositivo")
+        #expect(Strings(.en).deviceName("Dispositivo") == "Device")
+        #expect(Strings(.en).deviceName("iPad · iOS 12.5.8") == "iPad · iOS 12.5.8")
+    }
+
+    @Test func forgetTitleUsesTheGenericName() {
+        #expect(ForgetConfirmation.make(label: "", strings: Strings(.en)).title.contains("Device"))
     }
 }
 
@@ -78,12 +104,12 @@ import Testing
         let m = MenuPresentation.make(server: running, session: state, pairingRequested: true, strings: .en)
         #expect(m.serverLine == "Server: https://192.0.2.10:8443")
         #expect(m.sessionLine == "Waiting for the iPad")
-        #expect(m.pinLine == "PIN: 123 456 (valid for 5 min)")
+        #expect(m.pinLine == "Code: 123 456 (valid for 5 min)")
         #expect(m.devicesEmptyLine == "No iPad paired")
         #expect(m.forgetLabel == "Forget…")
         let issue = ServerStartIssue.portInUse(8443).message(.en)
         #expect(issue.contains("8443") && issue.hasPrefix("Port"))
-        #expect(MonitorStatus.missing.menuLine(.en) == "1024 × 768 monitor not found")
+        #expect(MonitorStatus.missing.menuLine(.en) == "1024 × 768 display not found")
         #expect(CertificateExpiry.expiresSoon(days: 1).menuLine(.en) == "Certificate expires in 1 day")
         #expect(CertificateExpiry.expiresSoon(days: 12).menuLine(.en) == "Certificate expires in 12 days")
         #expect(DeviceMenuItem.elapsedText(lastSeenAtMs: 0, now: Date(timeIntervalSince1970: 86_400 * 3), strings: .en) == "3 days ago")

@@ -367,7 +367,7 @@
       setText(diagEl, lines.join('\n'));
     }
 
-    // Lists what the browser lacks (and what it has) on the "Navegador incompatível" screen.
+    // Lists what the browser lacks (and what it has) on the "Incompatible browser" screen.
     function showIncompatible(caps) {
       incompat = true;
       if (checksEl && typeof doc.createElement === 'function') {

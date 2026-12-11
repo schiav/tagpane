@@ -6,12 +6,15 @@ public enum AppLanguage: Equatable, Sendable, CaseIterable {
     case ptBR
 
     /// Picks the language from the user's ordered preferences (`Locale.preferredLanguages`): the first entry that is
-    /// Portuguese (`pt`, `pt-BR`, `pt-PT`, ...) gives pt-BR; any other first entry (or none) gives English.
+    /// supported (`en*` gives English, `pt*` such as `pt-BR` or `pt-PT` gives pt-BR) wins; with none, English.
     /// Pure: nothing here reads the system.
     public static func resolve(preferred: [String]) -> AppLanguage {
-        guard let first = preferred.first else { return .en }
-        let code = first.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
-        return code == "pt" ? .ptBR : .en
+        for tag in preferred {
+            let code = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? ""
+            if code == "en" { return .en }
+            if code == "pt" { return .ptBR }
+        }
+        return .en
     }
 
     /// The system language, read once at launch.
@@ -27,7 +30,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case serverStarting, serverRunning
     case sessionPairRequest, sessionStreamingFps, sessionStreaming, sessionPairedWaiting, sessionLastError
     case sessionWaiting, sessionStopping, sessionPreparing, sessionStopped, sessionActive
-    case pinLine, pinExpired, devicesEmpty, connectedNow, lastSeen
+    case deviceGeneric, pinLine, pinExpired, devicesEmpty, connectedNow, lastSeen
     case elapsedNow, elapsedMinutes, elapsedHours, elapsedYesterday, elapsedDays
     // Certificate
     case certExpired, certExpiresToday, certExpiresOneDay, certExpiresDays, certLineToday, certLineOneDay, certLineDays
@@ -80,11 +83,28 @@ public struct Strings: Equatable, Sendable {
 
     /// The text for `key` with `{0}`, `{1}`... replaced by `args`.
     public func callAsFunction(_ key: L10nKey, _ args: Any...) -> String {
-        var text = Self.template(key, language)
-        for (index, arg) in args.enumerated() {
-            text = text.replacingOccurrences(of: "{\(index)}", with: "\(arg)")
+        let text = Self.template(key, language)
+        guard !args.isEmpty else { return text }
+        // One pass over the template: an argument that contains `{1}` is never expanded again.
+        var result = ""
+        var rest = Substring(text)
+        while let open = rest.firstIndex(of: "{") {
+            result += rest[..<open]
+            let tail = rest[rest.index(after: open)...]
+            if let close = tail.firstIndex(of: "}"), let index = Int(tail[..<close]), args.indices.contains(index) {
+                result += "\(args[index])"
+                rest = tail[tail.index(after: close)...]
+            } else {
+                result += "{"
+                rest = tail
+            }
         }
-        return text
+        return result + rest
+    }
+
+    /// The shown name of a stored device label: an empty one (or the legacy stored "Dispositivo") becomes "Device" / "Dispositivo".
+    public func deviceName(_ stored: String) -> String {
+        stored.isEmpty || stored == DeviceRegistry.legacyFallbackLabel ? self(.deviceGeneric) : stored
     }
 
     /// The raw template, with placeholders (used by the parity test).
@@ -135,8 +155,9 @@ public struct Strings: Equatable, Sendable {
         .sessionPreparing: e("Getting ready…", "Preparando…"),
         .sessionStopped: e("Stopped", "Parado"),
         .sessionActive: e("In session", "Em sessão"),
-        .pinLine: e("PIN: {0} (valid for {1} min)", "PIN: {0} (vale {1} min)"),
-        .pinExpired: e("PIN expired. Use Pair new iPad… again.", "PIN expirado. Use Parear novo iPad… de novo."),
+        .deviceGeneric: e("Device", "Dispositivo"),
+        .pinLine: e("Code: {0} (valid for {1} min)", "Código: {0} (vale {1} min)"),
+        .pinExpired: e("Code expired. Use Pair new iPad… again.", "Código expirado. Use Parear novo iPad… de novo."),
         .devicesEmpty: e("No iPad paired", "Nenhum iPad pareado"),
         .connectedNow: e("Connected now", "Conectado agora"),
         .lastSeen: e("Last seen: {0}", "Visto por último: {0}"),
@@ -162,18 +183,18 @@ public struct Strings: Equatable, Sendable {
         .glyphWarn: e("Tagpane: needs attention", "Tagpane: requer atenção"),
         .glyphOffline: e("Tagpane: no local network", "Tagpane: sem rede local"),
 
-        .monitorMissing: e("1024 × 768 monitor not found", "Monitor 1024 × 768 não encontrado"),
-        .monitorResolution: e("Monitor resolution: {0} × {1}", "Resolução do monitor: {0} × {1}"),
+        .monitorMissing: e("1024 × 768 display not found", "Monitor 1024 × 768 não encontrado"),
+        .monitorResolution: e("Display resolution: {0} × {1}", "Resolução do monitor: {0} × {1}"),
         .monitorFix: e("Fix to 1024 × 768", "Corrigir para 1024 × 768"),
         .monitorHelpTitle: e("Help…", "Ajuda…"),
         .monitorHelpMessage: e("Plug the HDMI adapter into the Mac. If you used “Stop Extending”, restart the Mac.", "Conecte o adaptador HDMI ao Mac. Se você usou “Parar de Estender”, reinicie o Mac."),
-        .fixNoSuitableMode: e("The monitor does not offer a 1024 × 768 mode at 60 Hz.", "O monitor não oferece o modo 1024 × 768 a 60 Hz."),
+        .fixNoSuitableMode: e("The display does not offer a 1024 × 768 mode at 60 Hz.", "O monitor não oferece o modo 1024 × 768 a 60 Hz."),
         .fixConfigurationFailed: e("Could not change the resolution (error {0}).", "Não foi possível mudar a resolução (erro {0})."),
 
         .fixFailedTitle: e("Could not fix the resolution", "Não foi possível corrigir a resolução"),
 
         .forgetTitle: e("Forget “{0}”?", "Esquecer “{0}”?"),
-        .forgetMessage: e("The iPad loses access and goes back to the Pair screen. To use it again, you will need to pair with a new PIN.", "O iPad perde o acesso e volta para a tela Parear. Para usar de novo, será preciso parear com um novo PIN."),
+        .forgetMessage: e("The iPad loses access and goes back to the Pair screen. To use it again, you will need to pair with a new code.", "O iPad perde o acesso e volta para a tela Parear. Para usar de novo, será preciso parear com um novo código."),
         .forgetButton: e("Forget", "Esquecer"),
         .cancelButton: e("Cancel", "Cancelar"),
         .pairReplaceMessage: e("Pairing another iPad will disconnect the current one.", "Parear outro iPad vai desconectar o iPad atual."),
@@ -189,7 +210,7 @@ public struct Strings: Equatable, Sendable {
         .spacesNote: e("\nWindows in other Spaces are not moved.", "\nJanelas em outros Espaços não são movidas."),
         .nothingToBringTitle: e("Nothing to bring over", "Nada para trazer"),
         .nothingToBringMessage: e("There are no windows on the iPad display.", "Não há janelas na tela do iPad."),
-        .noMonitorMessage: e("Without the iPad monitor there are no windows to bring over. See the Help… item in the menu.", "Sem o monitor do iPad não há janelas para trazer. Veja o item Ajuda… do menu."),
+        .noMonitorMessage: e("Without the iPad display there are no windows to bring over. See the Help… item in the menu.", "Sem o monitor do iPad não há janelas para trazer. Veja o item Ajuda… do menu."),
         .unreadableTitle: e("Could not read the windows", "Não consegui ler as janelas"),
         .unreadableMessage: e("Could not read the windows of some apps. Try again.", "Não consegui ler as janelas de alguns apps. Tente de novo."),
         .accessibilityTitle: e("Accessibility permission needed", "Precisa da permissão de Acessibilidade"),
@@ -198,7 +219,7 @@ public struct Strings: Equatable, Sendable {
         .bindReserved: e("IP {0} is in a reserved range (0/8, 127/8, 169.254/16 or 240/4); use the Mac's LAN IP.", "IP {0} é de faixa reservada (0/8, 127/8, 169.254/16 ou 240/4); use o IP da LAN do Mac."),
         .bindNotPrivate: e("IP {0} is not private (RFC 1918: 10/8, 172.16/12, 192.168/16); the server only serves the LAN.", "IP {0} não é privado (RFC 1918: 10/8, 172.16/12, 192.168/16); o servidor só atende na LAN."),
         .bindNotLocal: e("IP {0} does not belong to any interface of this Mac; check the network (Wi-Fi/Ethernet) and the configured IP.", "IP {0} não pertence a nenhuma interface deste Mac; confira a rede (Wi-Fi/Ethernet) e o IP configurado."),
-        .issuePortInUse: e("Port {0} is in use. Close the POC (or any other program using {0}) and open the app again.", "Porta {0} em uso. Feche a POC (ou outro programa que use a {0}) e abra o app de novo."),
+        .issuePortInUse: e("Port {0} is in use. Another app is using it. Close that app (or any other program using {0}) and open Tagpane again.", "Porta {0} em uso. Outro app está usando. Feche esse app (ou outro programa que use a {0}) e abra o Tagpane de novo."),
         .issueInvalidBind: e("Invalid bind address: {0}", "Endereço de bind inválido: {0}"),
         .issueNoNetwork: e("No local network. Connect the Mac to your home Wi-Fi or Ethernet and open the app again.", "Sem rede local. Conecte o Mac ao Wi-Fi ou à Ethernet da sua casa e abra o app de novo."),
         .issueTLSFiles: e("TLS certificate or key missing or unreadable in {0}. Run Scripts/setup-tls.sh (--renew if it already exists).", "Certificado ou chave TLS ausente ou ilegível em {0}. Rode Scripts/setup-tls.sh (--renew se já existir)."),
@@ -216,7 +237,7 @@ public struct Strings: Equatable, Sendable {
         .tabAbout: e("About", "Sobre"),
         .rowStartup: e("Startup", "Inicialização"),
         .rowScreenRecording: e("Screen Recording", "Gravação de Tela"),
-        .rowMonitor: e("Monitor", "Monitor"),
+        .rowMonitor: e("Display", "Monitor"),
         .rowFirstSteps: e("Getting started", "Primeiros passos"),
         .showFirstSteps: e("Show getting started…", "Mostrar primeiros passos…"),
         .loginHintApproval: e("Still needs approval in System Settings › Login Items.", "Falta aprovar em Ajustes do Sistema › Itens de Início."),
@@ -255,9 +276,9 @@ public struct Strings: Equatable, Sendable {
         .firstPermissionOK: e("Screen Recording allowed", "Gravação de Tela permitida"),
         .firstPermissionAsk: e("Allow Screen Recording", "Permitir a Gravação de Tela"),
         .firstPermissionDetail: e("Without it the Mac cannot send the picture to the iPad.", "Sem ela o Mac não consegue enviar a imagem ao iPad."),
-        .firstMonitorOK: e("1024 × 768 monitor detected", "Monitor 1024 × 768 detectado"),
+        .firstMonitorOK: e("1024 × 768 display detected", "Monitor 1024 × 768 detectado"),
         .firstMonitorPlug: e("Plug the HDMI adapter into the Mac", "Ligue o adaptador HDMI ao Mac"),
-        .firstMonitorDetail: e("The monitor must be at 1024 × 768, without HiDPI.", "O monitor precisa estar em 1024 × 768, sem HiDPI."),
+        .firstMonitorDetail: e("The display must be at 1024 × 768, without HiDPI.", "O monitor precisa estar em 1024 × 768, sem HiDPI."),
         .firstCertUnknown: e("Certificate not verified", "Certificado não verificado"),
         .firstCertValid: e("Certificate valid", "Certificado válido"),
         .firstUntil: e("until {0}", "até {0}"),

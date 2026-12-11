@@ -294,32 +294,32 @@ public struct StatsGate: Sendable {
     }
 }
 
-/// Mensagens do host para o receptor, no formato que o `receiver.js` embutido espera.
+/// Host messages for the receiver, in the format the bundled `receiver.js` expects. Technical English text: the receiver ignores it and shows its own localized text.
 public enum SignalOutbound {
     private static let publicMessages: [SignalReason: String] = [
-        .authFailed: "PIN inválido ou expirado.",
-        .rateLimited: "Muitas tentativas. Aguarde e peça um novo PIN.",
-        .busy: "Outro dispositivo já está pareando ou conectado.",
-        .userRejected: "Conexão recusada no Mac.",
-        .userStop: "Transmissão encerrada.",
-        .timeout: "Tempo esgotado. Peça um novo PIN.",
-        .badMessage: "Mensagem inválida.",
-        .internalError: "Erro interno.",
-        .sourceGone: "A fonte de vídeo terminou.",
-        .codecUnavailable: "H.264 indisponível ou não negociado.",
-        .sdpFailed: "Falha ao negociar o vídeo (SDP).",
-        .iceFailed: "Falha de conexão de mídia (ICE).",
-        .connectionLost: "Conexão com o iPad perdida.",
-        .playbackBlocked: "O iPad bloqueou a reprodução.",
-        .deviceUnknown: "Este iPad não está mais pareado. Pareie de novo.",
-        .deviceRevoked: "Este iPad foi esquecido no Mac. Pareie de novo.",
-        .replaced: "Outra sessão deste iPad assumiu a conexão.",
-        .hostSleep: "Mac em repouso.",
-        .networkChanged: "A rede do Mac mudou. Reconectando.",
-        .receiverOutdated: "Receptor desatualizado. Recarregue a página.",
+        .authFailed: "Invalid or expired code.",
+        .rateLimited: "Too many attempts. Wait and ask for a new code.",
+        .busy: "Another device is already pairing or connected.",
+        .userRejected: "Connection declined on the Mac.",
+        .userStop: "Streaming stopped.",
+        .timeout: "Timed out. Ask for a new code.",
+        .badMessage: "Invalid message.",
+        .internalError: "Internal error.",
+        .sourceGone: "The video source ended.",
+        .codecUnavailable: "H.264 unavailable or not negotiated.",
+        .sdpFailed: "Failed to negotiate the video (SDP).",
+        .iceFailed: "Media connection failed (ICE).",
+        .connectionLost: "Connection to the iPad lost.",
+        .playbackBlocked: "The iPad blocked playback.",
+        .deviceUnknown: "This iPad is no longer paired. Pair again.",
+        .deviceRevoked: "This iPad was forgotten on the Mac. Pair again.",
+        .replaced: "Another session of this iPad took over the connection.",
+        .hostSleep: "Mac is asleep.",
+        .networkChanged: "The Mac's network changed. Reconnecting.",
+        .receiverOutdated: "Receiver out of date. Reload the page.",
     ]
 
-    /// Texto curto e fixo para o usuário; nunca ecoa entrada do cliente nem o PIN.
+    /// Short fixed text; never echoes client input or the code.
     public static func publicMessage(_ reason: SignalReason) -> String {
         String((publicMessages[reason] ?? publicMessages[.internalError]!).prefix(200))
     }

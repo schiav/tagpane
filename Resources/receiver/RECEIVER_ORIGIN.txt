@@ -1,15 +1,15 @@
 origem: ~/Dev/repos/ipad-mini-monitor (POC), caminho src/receiver/
 commit: c57e71d5aca75d32c91e8f976043495fc2d7e52a
-# SHA-256 de cada arquivo. O receptor nasceu como cópia do POC (receiver.js, style.css, index.html) e evoluiu: P26/F-RM4/P31/P32 mexeram na lógica; P41 criou css/tokens.css e refez index.html/style.css/ui.js no visual do protótipo; P42 acrescentou overlay, telas de erro por código, Pausado, Toque para começar e Diagnóstico (index.html, css/style.css, js/ui.js, js/media.js, js/main.js); P43 acrescentou metas apple-touch-icon/startup-image, ícones PNG em icons/ (gerados por Scripts/build_receiver_icons.sh), aria-live, foco e estilos de foco (index.html, css/style.css, js/ui.js); F-RM5 acrescentou a tela Pareado (index.html, css/style.css, js/ui.js, js/main.js) e o retorno a PAIR em BUSY sem credencial (js/connection.js); I18N-2 acrescentou js/i18n.js (dicionários en/pt-BR, carregado antes de js/ui.js) e passou os textos de index.html, js/ui.js, js/media.js e js/main.js para ele; P40 dividiu receiver.js em js/{protocol,media,ui,main}.js, moveu style.css para css/ e os scripts para js/. Os hashes abaixo são os das versões atuais (o index.html original do POC era 092ddf9b…3c4c):
+# SHA-256 de cada arquivo. O receptor nasceu como cópia do POC (receiver.js, style.css, index.html) e evoluiu: P26/F-RM4/P31/P32 mexeram na lógica; P41 criou css/tokens.css e refez index.html/style.css/ui.js no visual do protótipo; P42 acrescentou overlay, telas de erro por código, Pausado, Toque para começar e Diagnóstico (index.html, css/style.css, js/ui.js, js/media.js, js/main.js); P43 acrescentou metas apple-touch-icon/startup-image, ícones PNG em icons/ (gerados por Scripts/build_receiver_icons.sh), aria-live, foco e estilos de foco (index.html, css/style.css, js/ui.js); F-RM5 acrescentou a tela Pareado (index.html, css/style.css, js/ui.js, js/main.js) e o retorno a PAIR em BUSY sem credencial (js/connection.js); F-I18N tornou a escolha de idioma por navigator.languages; I18N-2 acrescentou js/i18n.js (dicionários en/pt-BR, carregado antes de js/ui.js) e passou os textos de index.html, js/ui.js, js/media.js e js/main.js para ele; P40 dividiu receiver.js em js/{protocol,media,ui,main}.js, moveu style.css para css/ e os scripts para js/. Os hashes abaixo são os das versões atuais (o index.html original do POC era 092ddf9b…3c4c):
 4a8922bfe8e87522e21ccfe4e67a48ccd23dcec51691e45fb2c2c0648959dd3a  index.html
 9d8013639777e957fef2b6be8d4b27fc7130ab8842560dec0e7bf26c8dd8c065  css/tokens.css
 8317c88d9ae3662d0345e92c14dec6fbbdbe20a676762cd9f4f0be045b42560e  css/style.css
 b45f0703d9aa4fd0de3d0e87ac2bfdaac9ce95cb9e75ddc9a5423836e246c06e  js/protocol.js
 3fa8ee1c27ad8d0eb63d8b9b7e6ceeef1fd2c6489388f3d297bde4f7d4cb24c3  js/storage.js
 5cba1579c39a3f930aaeabf5285c0ba958f1e1b5ca09296b456ed691eb20621c  js/connection.js
-64e31357c71f8ea358d3b9072bdd7ca4bb21be1318aeabd6910860e01c8879ab  js/media.js
-fca67a1dfba4b5c8c6a905a2022d5a595b62b19f1175033cd1834cbb60c459b4  js/i18n.js
-48b1696bc50e233038b5afbfd279fc9a45acca31f5cfc7c10f2ced2b460fe3f6  js/ui.js
+5b454115a685a05603f702589ced85e3fd757d188019e1a3c5ddea240579779a  js/media.js
+179ec7199faa25a73186b4e697ade0481602d1d1b471c45b827a74ef2e1fd57b  js/i18n.js
+4e9a63677ed66aabf4e413d3c82c3311efe8b157377bd3cbf913d2e7e56c10b1  js/ui.js
 c1825e826a619530f27defed3ea23631fc844816920c3799eeea342c2f2c7277  js/main.js
 759bda6d44ae662f9792f2fc6d896c0f5d0664ba2b96f312766cc34cbb4fba8d  icons/apple-touch-icon-152.png
 5ea7a42a6590518aa69adfd70924596747dac5a5738eb5de8bf9fe6b328066c7  icons/apple-touch-icon-167.png

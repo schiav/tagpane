@@ -26,6 +26,16 @@ test('i18n: resolve maps any pt* to pt-BR and the rest to en', function () {
   eq(r('en-us'), 'en'); eq(r('en'), 'en'); eq(r('fr'), 'en'); eq(r('ptx'), 'en'); eq(r(undefined), 'en'); eq(r(null), 'en'); eq(r(''), 'en');
 });
 
+test('i18n: resolveNavigator walks navigator.languages in order, then falls back to navigator.language', function () {
+  var r = IMM.i18n.resolveNavigator;
+  eq(r({ languages: ['fr', 'pt-BR'], language: 'fr' }), 'pt-BR');
+  eq(r({ languages: ['fr', 'de'], language: 'fr' }), 'en');
+  eq(r({ languages: ['en-US', 'pt-BR'] }), 'en');
+  eq(r({ languages: [], language: 'pt-BR' }), 'pt-BR');
+  eq(r({ language: 'pt-PT' }), 'pt-BR');
+  eq(r({}), 'en'); eq(r(undefined), 'en');
+});
+
 test('i18n: t uses the current language, falls back to en and then to the key', function () {
   IMM.i18n.setLocale('pt-BR'); eq(IMM.i18n.locale(), 'pt-BR'); eq(IMM.i18n.t('btn.back'), 'Voltar');
   IMM.i18n.setLocale('fr'); eq(IMM.i18n.locale(), 'en'); eq(IMM.i18n.t('btn.back'), 'Back');

@@ -57,7 +57,7 @@ public struct DeviceMenuItem: Equatable, Sendable {
 
     static func make(_ r: DeviceRecord, now: Date, connected: Bool = false, strings: Strings = .current) -> DeviceMenuItem {
         DeviceMenuItem(
-            deviceId: r.deviceId, title: r.label,
+            deviceId: r.deviceId, title: strings.deviceName(r.label),
             lastAccessLine: strings(.lastSeen, elapsedText(lastSeenAtMs: r.lastSeenAt, now: now, strings: strings)),
             connected: connected, connectedLine: connected ? connectedMark(strings) : nil)
     }
@@ -86,7 +86,7 @@ public struct ForgetConfirmation: Equatable, Sendable {
 
     public static func make(label: String, strings: Strings = .current) -> ForgetConfirmation {
         ForgetConfirmation(
-            title: strings(.forgetTitle, label), message: strings(.forgetMessage),
+            title: strings(.forgetTitle, strings.deviceName(label)), message: strings(.forgetMessage),
             confirmButton: strings(.forgetButton), cancelButton: strings(.cancelButton))
     }
 }

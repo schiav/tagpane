@@ -1,4 +1,5 @@
 import AppKit
+import MonitorCore
 
 /// The green "connected" dot (8 pt, `systemGreen`) shown beside a device title in the menu. Not a template: it keeps its color.
 public enum ConnectedDotImage {
@@ -11,7 +12,7 @@ public enum ConnectedDotImage {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = "Conectado"
+        image.accessibilityDescription = Strings.current(.connectedNow)
         return image
     }
 }

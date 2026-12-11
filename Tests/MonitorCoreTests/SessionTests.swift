@@ -350,10 +350,10 @@ struct SessionFixture {
 }
 
 @Suite struct ServerStartIssueTests {
-    @Test func portInUseMessageIsClearAndNamesThePortAndThePOC() {
+    @Test func portInUseMessageIsClearAndNamesThePortAndTheOtherApp() {
         let issue = ServerStartIssue.portInUse(8443)
         #expect(issue.code == "PORT_IN_USE")
-        #expect(issue.message(.ptBR).contains("8443") && issue.message(.ptBR).contains("POC"))
+        #expect(issue.message(.ptBR).contains("8443") && issue.message(.ptBR).contains("Outro app"))
     }
 
     @Test func otherIssuesHaveAMessage() {
