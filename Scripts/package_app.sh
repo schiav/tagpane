@@ -190,7 +190,7 @@ install_binary "$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 RECEIVER_SRC="$ROOT/Resources/receiver"
 [[ -f "$RECEIVER_SRC/index.html" ]] || fail "receptor ausente em $RECEIVER_SRC"
 # Fixed file list (same as the server's RouteTable manifest), in the order the version hash uses.
-RECEIVER_FILES=(index.html css/tokens.css css/style.css js/protocol.js js/storage.js js/connection.js js/media.js js/ui.js js/main.js icons/apple-touch-icon-152.png icons/apple-touch-icon-167.png icons/startup-portrait.png icons/startup-landscape.png)
+RECEIVER_FILES=(index.html css/tokens.css css/style.css js/protocol.js js/storage.js js/connection.js js/media.js js/i18n.js js/ui.js js/main.js icons/apple-touch-icon-152.png icons/apple-touch-icon-167.png icons/startup-portrait.png icons/startup-landscape.png)
 RECEIVER_DST="$APP/Contents/Resources/receiver"
 [[ -d "$RECEIVER_DST" ]] && find "$RECEIVER_DST" -mindepth 1 -delete
 mkdir -p "$RECEIVER_DST/css" "$RECEIVER_DST/js" "$RECEIVER_DST/icons"

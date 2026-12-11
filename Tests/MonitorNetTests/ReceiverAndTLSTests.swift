@@ -21,7 +21,7 @@ import Testing
     }
 
     static let receiverFiles = [
-        "index.html", "css/tokens.css", "css/style.css", "js/protocol.js", "js/storage.js", "js/connection.js", "js/media.js", "js/ui.js", "js/main.js",
+        "index.html", "css/tokens.css", "css/style.css", "js/protocol.js", "js/storage.js", "js/connection.js", "js/media.js", "js/i18n.js", "js/ui.js", "js/main.js",
         "icons/apple-touch-icon-152.png", "icons/apple-touch-icon-167.png", "icons/startup-portrait.png", "icons/startup-landscape.png",
     ]
 
@@ -40,7 +40,7 @@ import Testing
 
     @Test func routeTableLoadsExactlyTheFixedFilesPlusHealthz() throws {
         let t = try RouteTable(receiverDirectory: receiverDirectory)
-        #expect(Set(t.paths) == ["/", "/css/tokens.css", "/css/style.css", "/js/protocol.js", "/js/storage.js", "/js/connection.js", "/js/media.js", "/js/ui.js", "/js/main.js", "/icons/apple-touch-icon-152.png", "/icons/apple-touch-icon-167.png", "/icons/startup-portrait.png", "/icons/startup-landscape.png", "/healthz"])
+        #expect(Set(t.paths) == ["/", "/css/tokens.css", "/css/style.css", "/js/protocol.js", "/js/storage.js", "/js/connection.js", "/js/media.js", "/js/i18n.js", "/js/ui.js", "/js/main.js", "/icons/apple-touch-icon-152.png", "/icons/apple-touch-icon-167.png", "/icons/startup-portrait.png", "/icons/startup-landscape.png", "/healthz"])
         let r = t.respond(method: .GET, uri: "/js/main.js", host: testHostHeader, identity: testIdentity)
         let disk = try Data(contentsOf: receiverDirectory.appendingPathComponent("js/main.js"))
         #expect(Data(r.body) == disk)

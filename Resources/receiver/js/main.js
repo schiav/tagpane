@@ -1,6 +1,6 @@
 // Receiver entry point (plan §2.4): wires connection.js (state machine), storage.js, media.js and ui.js,
 // owns the WebSocket and performs the effects the model asks for. ES5, no modules, no inline script.
-// Load order (index.html): protocol, storage, connection, media, ui, main.
+// Load order (index.html): protocol, storage, connection, media, i18n, ui, main (i18n before ui).
 (function () {
   'use strict';
 
@@ -8,11 +8,12 @@
   var protocol = IMM.protocol;
   var conn = IMM.connection;
   var store = IMM.storage.browser(window, document);
+  IMM.i18n.applyStatic(document); // static texts, <html lang>, Home Screen title
   var ui = IMM.ui.create(document);
   var VERSION = protocol.VERSION;
 
   var RELOAD_GUARD_KEY = 'imm.reloaded';
-  var PAIRED_HOLD_MS = 1500; // shows "Pareado" before going on with the connection
+  var PAIRED_HOLD_MS = 1500; // shows "Paired" before going on with the connection
 
   var ws = null;
   var sessionId = null;
@@ -81,7 +82,7 @@
     if (ws && paired && sessionId) { send({ v: VERSION, type: 'receiver-ready', sessionId: sessionId }); }
   }
 
-  // End of the ~1.5 s of "Pareado". The warnings (limit reached, credential not stored) wait for Continuar instead.
+  // End of the ~1.5 s of "Paired". The warnings (limit reached, credential not stored) wait for Continue instead.
   function onHoldDone() {
     holdTimer = null;
     if (ui.pairedSticky()) { return; }
@@ -122,12 +123,12 @@
     if (!reloadGuardSet()) {
       try {
         window.sessionStorage.setItem(RELOAD_GUARD_KEY, '1');
-        ui.setStatus('Atualizando…');
+        ui.setStatus(IMM.i18n.t('status.updating'));
         window.location.reload();
         return;
       } catch (e) { /* nowhere to store the guard: falls back to the manual instruction */ }
     }
-    ui.setStatus(IMM.ui.OUTDATED_TEXT);
+    ui.setStatus(IMM.i18n.t('lead.outdated'));
   }
 
   function perform(effect) {
@@ -142,7 +143,7 @@
       case 'cancel-retry': clearTimers(); break;
       case 'clear-credential': store.clear(); break;
       case 'save-credential':
-        // Saves and confirms BEFORE saying "Pareado" (a forced close right after writing can lose the data).
+        // Saves and confirms BEFORE saying "Paired" (a forced close right after writing can lose the data).
         var cred = pendingCredential;
         pendingCredential = null;
         if (!(cred && store.save(cred))) {
@@ -183,7 +184,7 @@
       paired = true;
       dispatch(event);
       if (model.mode === 'pair') {
-        // 1st pairing: holds receiver-ready ~1.5 s so "Pareado" shows (the credential arrives right after).
+        // 1st pairing: holds receiver-ready ~1.5 s so "Paired" shows (the credential arrives right after).
         ui.showPaired(model.rememberLimit ? 'limit' : 'ok');
         holdTimer = window.setTimeout(onHoldDone, PAIRED_HOLD_MS);
       } else {
@@ -211,7 +212,7 @@
       var missing = protocol.missingFeatures(caps);
       if (missing.length > 0) { ui.showIncompatible(caps); return; }
       var pin = ui.pinValue();
-      if (!protocol.PIN_RE.test(pin)) { ui.setStatus('Digite o código de 6 dígitos mostrado no Mac.'); return; }
+      if (!protocol.PIN_RE.test(pin)) { ui.setStatus(IMM.i18n.t('status.pinInvalid')); return; }
       pendingPin = pin;
       ui.clearPin();
       dispatch({ type: 'pair-submit' });

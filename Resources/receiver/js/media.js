@@ -9,7 +9,8 @@
   var ICE_GATHER_TIMEOUT_MS = 10000;
   var STATS_INTERVAL_MS = 5000;
   var DISCONNECT_GRACE_MS = 5000;
-  var PLAY_HINT = 'O iPad precisa de um toque para começar a exibir o vídeo.';
+
+  function t(key, params) { return IMM.i18n.t(key, params); }
 
   function numOrNull(v) {
     return (typeof v === 'number' && isFinite(v)) ? v : null;
@@ -96,11 +97,11 @@
 
     function tryPlay() {
       var p;
-      try { p = video.play(); } catch (e) { ui.showPlay(true); ui.setStatus(PLAY_HINT); return; }
+      try { p = video.play(); } catch (e) { ui.showPlay(true); ui.setStatus(t('lead.play')); return; }
       if (p && typeof p.then === 'function') {
         p.then(function () { ui.showPlay(false); }, function () {
           ui.showPlay(true);
-          ui.setStatus(PLAY_HINT);
+          ui.setStatus(t('lead.play'));
         });
       }
     }
@@ -148,8 +149,8 @@
         var sample = buildSample(report);
         deps.send({ v: VERSION, type: 'stats', sessionId: sid, sample: sample });
         ui.setSample(sample);
-        ui.setStats('Vídeo ' + sample.videoWidth + '×' + sample.videoHeight + ' | fps ' +
-          (sample.fps === null ? 'n/d' : sample.fps.toFixed(1)) + ' | codec ' + (sample.codec || 'n/d') + ' | ICE ' + sample.iceState);
+        ui.setStats(t('stats.line', { w: sample.videoWidth, h: sample.videoHeight, fps: sample.fps === null ? t('stats.na') : sample.fps.toFixed(1),
+          codec: sample.codec || t('stats.na'), ice: sample.iceState }));
       }, function () { /* getStats failed: the functional proof is still the visible video */ });
     }
 
@@ -160,7 +161,7 @@
       playingReported = true;
       deps.dispatch({ type: 'playing' });
       ui.showPlay(false);
-      ui.setStatus('Reproduzindo.');
+      ui.setStatus(t('status.playing'));
       ui.setFullscreen(true);
       deps.send({ v: VERSION, type: 'playing', sessionId: sid, width: video.videoWidth, height: video.videoHeight });
       if (typeof pc.getStats === 'function') { statsTimer = root.setInterval(collectStats, STATS_INTERVAL_MS); }
@@ -176,7 +177,7 @@
       video.setAttribute('webkit-playsinline', '');
       video.muted = true;
       video.srcObject = stream;
-      ui.setStatus('Vídeo recebido. Iniciando reprodução…');
+      ui.setStatus(t('status.videoReceived'));
       tryPlay();
     }
 
@@ -205,7 +206,7 @@
       pc = current;
       pc.addEventListener('track', onTrack);
       pc.addEventListener('iceconnectionstatechange', onIceChange);
-      ui.setStatus('Negociando vídeo…');
+      ui.setStatus(t('status.negotiating'));
       var init = { type: 'offer', sdp: m.sdp };
       var desc = typeof root.RTCSessionDescription === 'function' ? new root.RTCSessionDescription(init) : init;
       current.setRemoteDescription(desc).then(function () {

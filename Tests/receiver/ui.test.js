@@ -1,4 +1,8 @@
 // Pure view logic of ui.js (P41): which entry screen a model shows, and the device label from the UA. ES5 only.
+// These tests pin the pt-BR texts (moved, not changed, by I18N-2); the English ones are at the end.
+load('Resources/receiver/js/i18n.js');
+IMM.i18n.setLocale('pt-BR');
+
 function m(state, extra) {
   var o = { state: state, reason: null, mode: 'pair', attempt: 0, rememberLimit: false };
   var k;
@@ -167,4 +171,38 @@ test('F-GP3: other keys do not turn kbd-nav on; a missing body is tolerated', fu
   d.l.keydown({ key: 'a', keyCode: 65 }); d.l.keydown({ key: 'Enter', keyCode: 13 });
   ok(!d.cls['kbd-nav']);
   eq(IMM.ui.trackKeyboard({}), false);
+});
+
+// English (the base language): same screens, same structure, English words.
+function inEn(fn) { IMM.i18n.setLocale('en'); try { fn(); } finally { IMM.i18n.setLocale('pt-BR'); } }
+
+test('en: pair, retry (countdown) and error screens read in English', function () {
+  inEn(function () {
+    var s = IMM.ui.screenFor(m('PAIR'), { attempt: 0, nextInSeconds: null });
+    eq(s.cap, 'Tagpane · pairing'); eq(s.title, 'Pair this iPad');
+    s = IMM.ui.screenFor(m('RETRY', { reason: 'CONNECTION_LOST', attempt: 7 }), { attempt: 7, nextInSeconds: 30 });
+    eq(s.title, 'The Mac didn’t respond'); eq(s.attemptText, '7 · next in 30 s'); eq(s.cap, 'Status');
+    eq(s.lead, 'It may be asleep or off this Wi-Fi network. The iPad will try again on its own.');
+    s = IMM.ui.screenFor(m('RETRY', { reason: 'PERMISSION_REQUIRED', attempt: 1 }), { attempt: 1, nextInSeconds: 2 });
+    eq(s.cap, 'Error · PERMISSION_REQUIRED'); eq(s.title, 'The Mac needs a permission');
+    s = IMM.ui.screenFor(m('RETRY', { reason: 'SOMETHING_NEW', attempt: 1 }), { attempt: 1, nextInSeconds: 2 });
+    eq(s.title, 'Something went wrong'); eq(s.cap, 'Error · SOMETHING_NEW');
+  });
+});
+
+test('en: paused, play, approve and the Disconnect/Cancel labels', function () {
+  inEn(function () {
+    eq(IMM.ui.screenFor(m('PAUSED'), null, { lastSession: '3 min' }).title, 'Disconnected');
+    eq(IMM.ui.screenFor(m('STREAMING'), null, { needsPlay: true }).title, 'Tap to start');
+    var s = IMM.ui.screenFor(m('AWAITING_APPROVAL'), null);
+    eq(s.title, 'Approve on the Mac'); eq(s.disconnectLabel, 'Cancel');
+    eq(IMM.ui.screenFor(m('PAIR', { reason: 'DEVICE_REVOKED' }), null).connectLabel, 'Pair again');
+  });
+});
+
+test('en: rate uses a decimal point, pt-BR a decimal comma; the device fallback is translated', function () {
+  var a = { fps: 29.4, bytesReceived: 0, timestampMs: 0 }, b = { fps: 29.4, bytesReceived: 175000, timestampMs: 1000 };
+  eq(IMM.ui.rateText(a, b), '29 fps · 1,4 Mbps');
+  inEn(function () { eq(IMM.ui.rateText(a, b), '29 fps · 1.4 Mbps'); eq(IMM.ui.deviceLabel('x'), 'This device'); });
+  eq(IMM.ui.deviceLabel('x'), 'Este aparelho');
 });

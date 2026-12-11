@@ -16,7 +16,7 @@ function world(opts) {
   var w = { els: {}, sockets: [], timers: [], now: 0, local: opts.local || {}, jar: opts.jar || '', docListeners: {} };
   ['pin-input', 'connect-btn', 'disconnect-btn', 'status', 'diag', 'video', 'play-btn', 'rx-stats', 'pin-label', 'screen-cap', 'screen-title', 'dots', 'device-name', 'mac-name', 'device-field', 'attempt-field', 'attempt-value', 'last-field', 'last-value', 'checks', 'diag-block', 'overlay', 'ov-rate', 'ov-meta', 'ov-diag-btn', 'ov-disc-btn', 'diag-open', 'diag-back-btn', 'continue-btn', 'next-field', 'next-value', 'dg-receiver', 'dg-mac', 'dg-video', 'dg-rate', 'dg-ice', 'dg-loss', 'dg-error', 'dg-session'].forEach(function (id) { w.els[id] = el(); });
   window.IMM = {};
-  window.navigator = { userAgent: 'TestUA' };
+  window.navigator = { userAgent: 'TestUA', language: opts.lang || 'pt-BR' }; // pt-BR: the assertions read the pt-BR texts
   window.isSecureContext = true;
   window.Promise = Promise;
   window.MediaStream = function () {};
@@ -75,7 +75,7 @@ function world(opts) {
     w.now = end;
   };
   w.boot = function () {
-    ['protocol', 'storage', 'connection', 'media', 'ui', 'main'].forEach(function (n) { load('Resources/receiver/js/' + n + '.js'); });
+    ['protocol', 'storage', 'connection', 'media', 'i18n', 'ui', 'main'].forEach(function (n) { load('Resources/receiver/js/' + n + '.js'); });
   };
   w.status = function () { return w.els.status.textContent; };
   w.server = function (obj) { obj.v = 1; var s = w.sockets[w.sockets.length - 1]; s.onmessage({ data: JSON.stringify(obj) }); };
@@ -526,4 +526,16 @@ test('P42: a browser without WebRTC shows the incompatible screen and no way for
   eq(w2.els.checks.hidden, false);
   eq(w2.els['connect-btn'].disabled, true);
   eq(w2.sockets.length, 0);
+});
+
+test('i18n: an English iPad gets English screens, and boot fills the static markup once', function () {
+  var w = world({ lang: 'en-US' });
+  var filled = 0;
+  window.document.documentElement = { lang: 'xx' };
+  window.document.querySelectorAll = function () { filled++; return []; };
+  w.boot();
+  eq(filled, 1); eq(window.document.documentElement.lang, 'en');
+  eq(w.els['screen-title'].textContent, 'Pair this iPad');
+  w.els['pin-input'].value = '12'; w.els['connect-btn'].click();
+  eq(w.status(), 'Enter the 6-digit code shown on the Mac.');
 });

@@ -29,6 +29,7 @@ public struct RouteTable: Sendable {
         ("/js/storage.js", "js/storage.js", "application/javascript; charset=utf-8"),
         ("/js/connection.js", "js/connection.js", "application/javascript; charset=utf-8"),
         ("/js/media.js", "js/media.js", "application/javascript; charset=utf-8"),
+        ("/js/i18n.js", "js/i18n.js", "application/javascript; charset=utf-8"),
         ("/js/ui.js", "js/ui.js", "application/javascript; charset=utf-8"),
         ("/js/main.js", "js/main.js", "application/javascript; charset=utf-8"),
         ("/icons/apple-touch-icon-152.png", "icons/apple-touch-icon-152.png", "image/png"),

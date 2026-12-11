@@ -36,7 +36,7 @@ test('P43: the accent is only for non-text marks and reaches 3:1 on the paper an
 
 test('P43: index.html declares icons, launch images, language and live status', function () {
   var h = read('Resources/receiver/index.html');
-  ok(/<html lang="pt-BR">/.test(h));
+  ok(/<html lang="en">/.test(h));
   ok(/rel="apple-touch-icon" sizes="152x152" href="\/icons\/apple-touch-icon-152\.png"/.test(h));
   ok(/rel="apple-touch-icon" sizes="167x167" href="\/icons\/apple-touch-icon-167\.png"/.test(h));
   ok(/rel="apple-touch-startup-image"[^>]*orientation: portrait[^>]*startup-portrait\.png/.test(h));

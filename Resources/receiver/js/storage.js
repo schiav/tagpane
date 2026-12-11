@@ -45,7 +45,7 @@
       try { if (purge) { purge(); } } catch (e) { /* best effort */ }
     }
 
-    // Writes and confirms by reading back: only then may the UI say "Pareado" (a forced close right
+    // Writes and confirms by reading back: only then may the UI say "Paired" (a forced close right
     // after a write can lose the data).
     function save(c) {
       if (!valid(c)) { return false; }

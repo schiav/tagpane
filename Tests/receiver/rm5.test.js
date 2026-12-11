@@ -1,7 +1,9 @@
 // R-M5 guards (bug-hunter). `test` pins what holds today; `xtest` holds reproductions of open findings
 // (change xtest -> test once the finding is fixed). Currently none open.
 load('Resources/receiver/js/connection.js');
+load('Resources/receiver/js/i18n.js');
 load('Resources/receiver/js/ui.js');
+IMM.i18n.setLocale('pt-BR'); // the assertions below read the pt-BR texts
 var C = IMM.connection;
 function xtest(name, fn) { /* open finding: not registered so verify.sh stays green */ }
 function run(m, evs) { var fx = [], i, r; for (i = 0; i < evs.length; i++) { r = C.reduce(m, evs[i]); m = r.model; fx = fx.concat(r.effects); } return { m: m, fx: fx }; }
