@@ -1,0 +1,6 @@
+# Test fixtures, not secrets:
+# - RFC 6455 sample WebSocket key ("the sample nonce"), used by the handshake tests.
+Tests/MonitorNetTests/Support.swift:generic-api-key:102
+Tests/MonitorNetTests/LiveSocketTests.swift:generic-api-key:56
+# - Fake ice-pwd that the media test asserts never reaches the logs.
+Tests/MonitorMediaTests/MediaSoakTests.swift:generic-api-key:88

@@ -1,0 +1,38 @@
+/* Design tokens (direction B, "Etiqueta"), taken from design/tagpane-prototipo.html.
+   Safari 12 safe: custom properties only; no clamp(), gap in flex, inset, aspect-ratio. */
+:root {
+  /* colour */
+  --bg: #141210;
+  --paper: #EFE6D2;
+  --ink: #1E1A14;
+  --caption: #5E5446;
+  --rule: #B9AB8F;
+  --accent: #C2410C;      /* actions and non-text marks only (3.9:1 on paper: not for text) */
+  --on-accent: #FFFFFF;   /* 5.2:1 on --accent */
+  --error: #9A2A0A;       /* 6.2:1 on paper */
+  --ok: #2F6B3A;          /* 5.2:1 on paper */
+  --on-bg: #EFE6D2;       /* 15.1:1 on --bg */
+  --on-bg-2: #A89D88;
+  /* type */
+  --font-ui: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: Menlo, "Courier New", monospace;
+  --fs-caption: 14px;
+  --fs-body: 20px;
+  --fs-value: 21px;
+  --fs-title: 40px;
+  --fs-title-portrait: 36px;
+  --fs-pin: 40px;
+  --ls-caption: 1.6px;
+  /* space and shape */
+  --space-1: 6px;
+  --space-2: 12px;
+  --space-3: 18px;
+  --space-4: 28px;
+  --space-5: 44px;
+  --radius-tag: 14px;
+  --radius-btn: 10px;
+  --tap-min: 44px;
+  --tag-point: 150px;     /* width of the pointed end in landscape */
+  /* motion */
+  --dur-pulse: 1.2s;
+}

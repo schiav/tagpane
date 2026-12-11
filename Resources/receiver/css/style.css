@@ -1,0 +1,118 @@
+/* Receiver layout (direction B, "Etiqueta"). Tokens come from tokens.css. Safari 12 only (plan §2.3):
+   spacing with margins (no flex gap), no clamp(), inset, aspect-ratio, :is()/:where(), <dialog>. */
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--on-bg); font-family: var(--font-ui); -webkit-text-size-adjust: 100%; }
+*, *:before, *:after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+main { min-height: 100vh; padding: var(--space-4) 24px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-justify-content: center; justify-content: center; }
+
+/* the tag */
+.tag { position: relative; width: 100%; max-width: 896px; margin: 0 auto; color: var(--ink); }
+.tag-shape { position: absolute; top: 0; bottom: 0; left: calc(var(--tag-point) - 1px); right: 0; background: var(--paper); border-radius: 0 var(--radius-tag) var(--radius-tag) 0; }
+.tag-point { position: absolute; top: 0; bottom: 0; left: 0; width: var(--tag-point); background: var(--paper); -webkit-clip-path: polygon(100% 0, 100% 100%, 0 50%); clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.hole { position: absolute; top: 50%; left: calc(var(--tag-point) - 48px); width: 32px; height: 32px; margin: -16px 0 0 0; border-radius: 16px; background: var(--bg); border: 4px solid var(--accent); }
+.string { position: absolute; top: 50%; left: calc(var(--tag-point) - 34px); width: 6px; height: 360px; margin: 0 0 0 -3px; background: var(--accent); border-radius: 3px; -webkit-transform-origin: 50% 0; transform-origin: 50% 0; -webkit-transform: rotate(122deg); transform: rotate(122deg); }
+.tag-body { position: relative; padding: 48px 52px 40px calc(var(--tag-point) + 50px); }
+
+.cap { font-family: var(--font-mono); font-size: var(--fs-caption); letter-spacing: var(--ls-caption); text-transform: uppercase; color: var(--caption); }
+h1 { font-size: var(--fs-title); font-weight: 800; letter-spacing: -.5px; line-height: 1.1; margin: var(--space-1) 0 0; color: var(--ink); }
+.lead { font-size: var(--fs-body); line-height: 1.45; margin: 14px 0 0; color: var(--ink); max-width: 560px; min-height: 29px; }
+.lead.err { color: var(--error); font-weight: 600; }
+.rule { height: 0; border-top: 2px dashed var(--rule); margin: 22px 0; }
+.field { display: inline-block; vertical-align: top; margin: 0 var(--space-5) var(--space-2) 0; }
+.val { font-size: var(--fs-value); font-weight: 600; margin: 4px 0 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+.pin-block { margin-top: var(--space-3); }
+#pin-label { display: block; }
+#pin-input { display: block; margin: 10px 0 0; width: 9em; padding: 0 0 4px 0; font-family: var(--font-mono); font-size: var(--fs-pin); font-weight: 700; letter-spacing: .45em; color: var(--ink); background: transparent; border: 0; border-bottom: 4px solid var(--accent); border-radius: 0; -webkit-appearance: none; appearance: none; font-variant-numeric: tabular-nums; }
+#pin-input:focus { outline: 0; border-bottom-color: var(--ink); }
+body.pin-error #pin-input { color: var(--error); border-bottom-color: var(--error); }
+
+.actions { margin-top: var(--space-4); }
+.btn { display: inline-block; min-height: var(--tap-min); margin: 0 var(--space-2) 0 0; padding: 15px 28px; border: 0; border-radius: var(--radius-btn); font-family: var(--font-ui); font-size: var(--fs-body); font-weight: 700; line-height: 1.2; -webkit-appearance: none; appearance: none; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.btn[disabled] { opacity: .4; }
+/* a screen only shows the actions that apply to it */
+body.s-approve #connect-btn, body.s-connect #connect-btn, body.s-pair #disconnect-btn, body.s-idle #disconnect-btn { display: none; }
+body.s-retry #connect-btn, body.s-busy #connect-btn { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+
+.dots { margin: var(--space-3) 0 4px; }
+.dots span { display: inline-block; width: 14px; height: 14px; border-radius: 7px; background: var(--accent); margin-right: 10px; -webkit-animation: pulse var(--dur-pulse) ease-in-out infinite; animation: pulse var(--dur-pulse) ease-in-out infinite; }
+.dots span + span { -webkit-animation-delay: .2s; animation-delay: .2s; }
+.dots span + span + span { -webkit-animation-delay: .4s; animation-delay: .4s; }
+@-webkit-keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots span { -webkit-animation: none; animation: none; opacity: 1; } }
+
+/* "Conectando" has the title as its message; the status stays for VoiceOver only */
+body.s-connect #status { position: absolute; width: 1px; height: 1px; overflow: hidden; margin: 0; min-height: 0; }
+
+/* Diagnóstico link below the tag */
+.diag-wrap { width: 100%; max-width: 896px; margin: var(--space-3) auto 0; }
+.linkbtn { display: inline-block; min-height: var(--tap-min); padding: 0 var(--space-2) 0 0; margin: 0; background: transparent; border: 0; -webkit-appearance: none; appearance: none; color: var(--on-bg-2); text-decoration: underline; }
+pre { margin: var(--space-2) 0 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; color: var(--caption); }
+#rx-stats { font-size: 12px; }
+/* the video is always in the page (it must keep playing) but only visible while streaming */
+#video { display: block; position: absolute; top: 0; left: 0; width: 1px; height: 1px; background: #000; }
+
+/* error/status screens: the "Pronto" screen has one big action; the checks list and the diagnostics grid */
+body.s-play #connect-btn, body.s-play #disconnect-btn, body.s-incompat .actions, body.s-incompat #fields .field + .field { display: none; }
+body.s-paused #disconnect-btn, body.s-revoked #disconnect-btn, body.s-paired #disconnect-btn, body.s-paired #connect-btn { display: none; }
+body.s-idle #play-btn, body.s-pair #play-btn, body.s-approve #play-btn, body.s-connect #play-btn, body.s-retry #play-btn, body.s-busy #play-btn, body.s-paused #play-btn, body.s-revoked #play-btn, body.s-paired #play-btn { display: none; }
+.btn.big { font-size: 24px; padding: 20px 44px; }
+.checks { list-style: none; margin: var(--space-2) 0 0; padding: 0; font-size: 19px; }
+.checks li { margin: 0 0 10px; }
+.checks b { display: inline-block; width: 92px; font-family: var(--font-mono); font-size: var(--fs-caption); letter-spacing: 1.4px; text-transform: uppercase; }
+.checks .bad b { color: var(--error); }
+.checks .good b { color: var(--ok); }
+.grid { margin-bottom: var(--space-2); }
+.grid .field { width: 31%; margin: 0 0 var(--space-2) 0; }
+.grid .val { font-size: 19px; }
+body.s-diag #status, body.s-diag #fields, body.s-diag #pin-block, body.s-diag #dots, body.s-diag .diag-wrap, body.s-diag .tag-body > .actions { display: none; }
+
+/* landscape is short (768 px or less with Safari's bars): tighten the vertical rhythm so entry screens don't scroll */
+@media (orientation: landscape) {
+  main { padding-top: 12px; padding-bottom: 12px; }
+  .tag-body { padding-top: 34px; padding-bottom: 28px; }
+  .rule { margin: 16px 0; }
+  .actions { margin-top: 20px; }
+  .pin-block { margin-top: 12px; }
+  .diag-wrap { margin-top: 8px; }
+  .linkbtn { min-height: 32px; }
+}
+
+/* portrait: the tag hangs by its string, top corners cut */
+@media (orientation: portrait) {
+  main { padding: 0 var(--space-4); -webkit-justify-content: center; justify-content: center; }
+  .tag { max-width: 680px; padding-top: 24px; }
+  .tag-point { display: none; }
+  .tag-shape { top: 24px; left: 0; border-radius: 0 0 var(--radius-tag) var(--radius-tag); -webkit-clip-path: polygon(0 90px, 90px 0, calc(100% - 90px) 0, 100% 90px, 100% 100%, 0 100%); clip-path: polygon(0 90px, 90px 0, calc(100% - 90px) 0, 100% 90px, 100% 100%, 0 100%); }
+  .hole { top: 24px; left: 50%; margin: 34px 0 0 -16px; }
+  .string { top: 24px; left: 50%; margin: 50px 0 0 -3px; height: 260px; -webkit-transform: rotate(172deg); transform: rotate(172deg); }
+  .tag-body { padding: 160px 56px 40px 56px; }
+  h1 { font-size: var(--fs-title-portrait); }
+  .lead { font-size: 19px; }
+}
+
+/* T08: playing, the page is only the video; tapping it shows status and Disconnect over it. */
+body.fullscreen main { display: block; min-height: 0; padding: 0; }
+body.fullscreen main > * { display: none; }
+body.fullscreen #video { display: block; position: fixed; top: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; object-fit: contain; background: #000; }
+
+/* P42: streaming overlay over the video (top-right label, bottom-right actions); hides itself after 3 s */
+.overlay[hidden] { display: none; }
+.overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.ov-tag { position: absolute; top: 24px; right: 24px; width: 380px; padding: 20px 26px 18px 56px; background: var(--paper); color: var(--ink); -webkit-clip-path: polygon(34px 0, 100% 0, 100% 100%, 34px 100%, 0 50%); clip-path: polygon(34px 0, 100% 0, 100% 100%, 34px 100%, 0 50%); }
+.ov-tag .cap + .val { margin-bottom: 8px; }
+.ov-bot { position: absolute; right: 24px; bottom: 24px; pointer-events: auto; }
+.ov-bot .btn { margin: 0 0 0 var(--space-2); font-size: 18px; padding: 13px 22px; }
+.btn.ghost.light { background: var(--paper); box-shadow: none; }
+body.fullscreen { overflow: hidden; }
+
+/* P43/F-GP3: visible focus only for keyboard navigation (no :focus-visible in Safari 12): ui.js adds body.kbd-nav on Tab/arrows
+   and removes it on touchstart/mousedown, so a tap leaves no ring. VoiceOver draws its own cursor. */
+body.kbd-nav .btn:focus, body.kbd-nav .linkbtn:focus { outline: 3px solid var(--ink); outline-offset: 3px; }
+body.kbd-nav .linkbtn:focus { outline-color: var(--on-bg); }
+body.kbd-nav .overlay .btn:focus { outline: 3px solid #FFFFFF; outline-offset: 2px; box-shadow: 0 0 0 7px #000000; }

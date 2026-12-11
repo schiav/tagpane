@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Tagpane">
+<meta name="theme-color" content="#141210">
+<link rel="apple-touch-icon" sizes="152x152" href="/icons/apple-touch-icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="/icons/apple-touch-icon-167.png">
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/icons/startup-portrait.png">
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="/icons/startup-landscape.png">
+<title>Tagpane</title>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main>
+  <section class="tag">
+    <div class="tag-point" aria-hidden="true"></div>
+    <div class="tag-shape" aria-hidden="true"></div>
+    <div class="hole" aria-hidden="true"></div>
+    <div class="string" aria-hidden="true"></div>
+    <div class="tag-body">
+      <div id="screen-cap" class="cap">Tagpane</div>
+      <h1 id="screen-title">Tagpane</h1>
+      <p id="status" class="lead" role="status" aria-live="polite" aria-atomic="true">Carregando…</p>
+      <div id="dots" class="dots" aria-hidden="true" hidden><span></span><span></span><span></span></div>
+      <ul id="checks" class="checks" hidden></ul>
+      <div class="rule"></div>
+      <div id="diag-block" class="diag-block" hidden>
+        <div class="grid">
+          <div class="field"><div class="cap">Receptor</div><div id="dg-receiver" class="val"></div></div><div class="field"><div class="cap">Mac</div><div id="dg-mac" class="val"></div></div><div class="field"><div class="cap">Vídeo</div><div id="dg-video" class="val"></div></div><div class="field"><div class="cap">Taxa</div><div id="dg-rate" class="val num"></div></div><div class="field"><div class="cap">Rede (ICE)</div><div id="dg-ice" class="val"></div></div><div class="field"><div class="cap">Perdas</div><div id="dg-loss" class="val num"></div></div><div class="field"><div class="cap">Último erro</div><div id="dg-error" class="val"></div></div><div class="field"><div class="cap">Sessão</div><div id="dg-session" class="val num"></div></div>
+        </div>
+        <pre id="rx-stats"></pre>
+        <pre id="diag"></pre>
+        <div class="actions"><button id="diag-back-btn" class="btn ghost" type="button">Voltar</button></div>
+      </div>
+      <div id="fields" class="fields">
+        <div id="device-field" class="field"><div class="cap">Aparelho</div><div id="device-name" class="val"></div></div><div id="mac-field" class="field"><div class="cap">Mac</div><div id="mac-name" class="val"></div></div><div id="attempt-field" class="field" hidden><div class="cap">Tentativa</div><div id="attempt-value" class="val num"></div></div><div id="next-field" class="field" hidden><div class="cap">Próximo passo</div><div id="next-value" class="val"></div></div><div id="last-field" class="field" hidden><div class="cap">Última sessão</div><div id="last-value" class="val num"></div></div>
+      </div>
+      <div id="pin-block" class="pin-block">
+        <label id="pin-label" class="cap" for="pin-input">Código · no Mac: Tagpane › Parear novo iPad…</label>
+        <input id="pin-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="actions">
+        <button id="connect-btn" class="btn primary" type="button">Conectar</button><button id="continue-btn" class="btn primary" type="button" hidden>Continuar</button><button id="play-btn" class="btn primary big" type="button" hidden>Começar</button><button id="disconnect-btn" class="btn ghost" type="button" disabled>Desconectar</button>
+      </div>
+    </div>
+  </section>
+  <video id="video" aria-label="Tela do Mac" autoplay muted playsinline webkit-playsinline></video>
+  <div class="diag-wrap"><button id="diag-open" class="linkbtn cap" type="button">Diagnóstico</button></div>
+</main>
+<div id="overlay" class="overlay" role="group" aria-label="Controles da transmissão" hidden>
+  <div class="ov-tag"><div class="cap">Transmitindo</div><div id="ov-rate" class="val num"></div><div id="ov-meta" class="cap"></div></div>
+  <div class="ov-bot"><button id="ov-diag-btn" class="btn ghost light" type="button">Diagnóstico</button><button id="ov-disc-btn" class="btn primary" type="button">Desconectar</button></div>
+</div>
+<script src="/js/protocol.js"></script>
+<script src="/js/storage.js"></script>
+<script src="/js/connection.js"></script>
+<script src="/js/media.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/main.js"></script>
+</body>
+</html>

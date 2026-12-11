@@ -1,0 +1,16 @@
+origem: ~/Dev/repos/ipad-mini-monitor (POC), caminho src/receiver/
+commit: c57e71d5aca75d32c91e8f976043495fc2d7e52a
+# SHA-256 de cada arquivo. O receptor nasceu como cópia do POC (receiver.js, style.css, index.html) e evoluiu: P26/F-RM4/P31/P32 mexeram na lógica; P41 criou css/tokens.css e refez index.html/style.css/ui.js no visual do protótipo; P42 acrescentou overlay, telas de erro por código, Pausado, Toque para começar e Diagnóstico (index.html, css/style.css, js/ui.js, js/media.js, js/main.js); P43 acrescentou metas apple-touch-icon/startup-image, ícones PNG em icons/ (gerados por Scripts/build_receiver_icons.sh), aria-live, foco e estilos de foco (index.html, css/style.css, js/ui.js); F-RM5 acrescentou a tela Pareado (index.html, css/style.css, js/ui.js, js/main.js) e o retorno a PAIR em BUSY sem credencial (js/connection.js); P40 dividiu receiver.js em js/{protocol,media,ui,main}.js, moveu style.css para css/ e os scripts para js/. Os hashes abaixo são os das versões atuais (o index.html original do POC era 092ddf9b…3c4c):
+5d282aa873927c8a69c1a590de79d7fbc971200347a3cdb3f0b1d1d32bbb6980  index.html
+9d8013639777e957fef2b6be8d4b27fc7130ab8842560dec0e7bf26c8dd8c065  css/tokens.css
+8317c88d9ae3662d0345e92c14dec6fbbdbe20a676762cd9f4f0be045b42560e  css/style.css
+b45f0703d9aa4fd0de3d0e87ac2bfdaac9ce95cb9e75ddc9a5423836e246c06e  js/protocol.js
+2c8c4de9b740c3ffd61b9b29ffb20b7a2bac13fa6b77abcca7aa22b20c0ab788  js/storage.js
+5cba1579c39a3f930aaeabf5285c0ba958f1e1b5ca09296b456ed691eb20621c  js/connection.js
+58923043cb68a8d94e0e6bb650587c40f6643044b0812ddbea0c7de19cfc8ab5  js/media.js
+e7a7b57d0cc0b0436e29d6ef960a4e1ac217d55d4a79cdea3daae01ef048a6c7  js/ui.js
+754a61a3dc7ede7a04f8259a80ce8e7c95daa408308373d77d344105e339f485  js/main.js
+759bda6d44ae662f9792f2fc6d896c0f5d0664ba2b96f312766cc34cbb4fba8d  icons/apple-touch-icon-152.png
+5ea7a42a6590518aa69adfd70924596747dac5a5738eb5de8bf9fe6b328066c7  icons/apple-touch-icon-167.png
+b251ffd92f05390e61190c9a187a73b8a168f06c429b586139a17fdf3e79ec0c  icons/startup-portrait.png
+a119910c3e694868354e6842417b26317a04417c63df409b71c873fa2fe8ddae  icons/startup-landscape.png
