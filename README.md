@@ -4,15 +4,15 @@ A macOS menu-bar app that turns an old iPad mini into a second monitor over the 
 
 Tagpane is named after a little girl who loves playing with product tags.
 
-![An iPad mini 3 on iOS 12 showing the Mac's extended desktop through Tagpane](docs/media/transmitindo.jpg)
+![An iPad mini 3 on iOS 12 showing the Mac's extended desktop through Tagpane](docs/media/streaming.jpg)
 
 ![A stopwatch window dragged from the Mac onto the iPad, still running there](docs/media/demo.gif)
 
 | Pairing with a one-time code | Approve on the Mac | Connection details |
 |---|---|---|
-| ![Pairing screen on the iPad, with the one-time code](docs/media/pareamento.png) | ![The iPad waiting for approval on the Mac](docs/media/aprove.png) | ![Diagnostics screen with codec, rate and ICE state](docs/media/diagnostico.png) |
+| ![Pairing screen on the iPad, with the one-time code](docs/media/pairing.png) | ![The iPad waiting for approval on the Mac](docs/media/approve.png) | ![Diagnostics screen with codec, rate and ICE state](docs/media/diagnostics.png) |
 
-*The receiver UI is in Portuguese (Brazil). Screenshots from a real iPad mini 3; the Mac's host name is masked.*
+*Screenshots from a real iPad mini 3 (the UI follows the system language: English or Portuguese); the Mac's host name is masked.*
 
 ## What it is, and why
 
