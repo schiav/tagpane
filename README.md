@@ -63,10 +63,10 @@ git clone <repo-url> tagpane && cd tagpane
 
 # 1. Audited WebRTC binary (pinned release; the scripts check its SHA-256)
 mkdir -p .local/vendor
-curl -L -o .local/vendor/WebRTC-M158.xcframework.zip \
-  https://github.com/stasel/WebRTC/releases/download/158.0.0/WebRTC-M158.xcframework.zip
-shasum -a 256 .local/vendor/WebRTC-M158.xcframework.zip
-# expected: dd26ba28fb9c8dbc82f4be3085e8d112a4e2a4e654e1786a9977a748c24c4912
+curl -L -o .local/vendor/WebRTC-M159.xcframework.zip \
+  https://github.com/stasel/WebRTC/releases/download/159.0.0/WebRTC-M159.xcframework.zip
+shasum -a 256 .local/vendor/WebRTC-M159.xcframework.zip
+# expected: 34c3be7fbb40818e1f56215d58998811771692c8324d4583a1237ecc6fbaffa7
 
 # 2. Build and run every test (Swift, receiver in jsc, script tests)
 Scripts/verify.sh            # ends with "verify: OK"

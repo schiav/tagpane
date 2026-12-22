@@ -27,7 +27,7 @@ flowchart TD
 | `Tagpane` | AppKit menu-bar app and Preferences windows | Thin: presentation logic lives in `MonitorCore`/`MonitorHost`. |
 | `monitor-serve` | Headless server used by the live tests | Development tool; the app does not depend on it. |
 
-Dependencies are pinned to exact versions in `Package.swift`: libwebrtc (M158 xcframework, supply chain checked by SHA-256 in the packaging scripts), SwiftNIO, swift-nio-ssl, swift-atomics, swift-collections, swift-system. See [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+Dependencies are pinned to exact versions in `Package.swift`: libwebrtc (M159 xcframework, supply chain checked by SHA-256 in the packaging scripts), SwiftNIO, swift-nio-ssl, swift-atomics, swift-collections, swift-system. See [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 ## Addressing and serving
 

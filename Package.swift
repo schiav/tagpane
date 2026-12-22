@@ -5,8 +5,8 @@ let package = Package(
     name: "Tagpane",
     platforms: [.macOS(.v14)],
     dependencies: [
-        // D3: versão exata; o checksum do binário (dd26ba28…4912) vem do Package.swift da tag.
-        .package(url: "https://github.com/stasel/WebRTC.git", exact: "158.0.0"),
+        // D3: versão exata; o checksum do binário (34c3be7f…ffa7) vem do Package.swift da tag.
+        .package(url: "https://github.com/stasel/WebRTC.git", exact: "159.0.0"),
         // S06 (aprovado no S02): versões exatas. As transitivas (swift-certificates etc.) não são
         // fixadas aqui; ficam no Package.resolved versionado e no tag spike-encerrado (`git show spike-encerrado:reports/s06-dependencias.md`).
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.105.3"),

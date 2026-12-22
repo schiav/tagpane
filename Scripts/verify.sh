@@ -2,7 +2,7 @@
 # One-command verification: swift build + swift test + the offline script tests.
 # Exits non-zero on any failure. Does not need network, screen-recording permission,
 # the TLS material, or the keychain (script tests use fakes / temp copies).
-# It DOES need the audited WebRTC zip at .local/vendor/WebRTC-M158.xcframework.zip (test-package-app.sh
+# It DOES need the audited WebRTC zip at .local/vendor/WebRTC-M159.xcframework.zip (test-package-app.sh
 # fails with "zip auditado ausente" without it).
 #
 # When `xcode-select -p` points at the Command Line Tools, SwiftPM cannot find the Swift Testing

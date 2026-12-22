@@ -85,7 +85,7 @@ final class PeerSession: NSObject, MediaPeer, RTCPeerConnectionDelegate, @unchec
 
     /// Seeds the bandwidth estimator (min/start/max) so the first seconds are not blurry from the ramp-up.
     /// API: `-[RTCPeerConnection setBweMinBitrateBps:currentBitrateBps:maxBitrateBps:]`
-    /// (WebRTC.framework/Headers/RTCPeerConnection.h:354, stasel/WebRTC M158).
+    /// (WebRTC.framework/Headers/RTCPeerConnection.h:354, stasel/WebRTC M159).
     private func applyBandwidthEstimate() {
         let ok = connection.setBweMinBitrateBps(
             NSNumber(value: BitratePolicy.minBps), currentBitrateBps: NSNumber(value: BitratePolicy.startBps),

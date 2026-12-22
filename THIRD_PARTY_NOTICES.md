@@ -7,7 +7,7 @@ also copied to `Contents/Resources/Licenses/` in the packaged app.
 
 | Dependency | Version | License | Source license file |
 | --- | --- | --- | --- |
-| WebRTC (`stasel/WebRTC`, libwebrtc) | 158.0.0 | BSD-3-Clause | `LICENSE.md` (package), `LICENSE` (xcframework) |
+| WebRTC (`stasel/WebRTC`, libwebrtc) | 159.0.0 | BSD-3-Clause | `LICENSE.md` (package), `LICENSE` (xcframework) |
 | swift-nio | 2.105.3 | Apache-2.0 | `LICENSE.txt`, `NOTICE.txt` |
 | swift-nio-ssl | 2.37.8 | Apache-2.0 | `LICENSE.txt`, `NOTICE.txt` |
 | BoringSSL (vendored in swift-nio-ssl as `CNIOBoringSSL`) | as vendored by swift-nio-ssl 2.37.8 | ISC / OpenSSL-style, with Apache-2.0 headers | `NOTICE.txt` of swift-nio-ssl |
@@ -15,7 +15,7 @@ also copied to `Contents/Resources/Licenses/` in the packaged app.
 | swift-collections | 1.7.7 | Apache-2.0 with Runtime Library Exception | `LICENSE.txt` |
 | swift-system | 1.9.0 | Apache-2.0 with Runtime Library Exception | `LICENSE.txt` |
 
-## WebRTC (stasel/WebRTC 158.0.0, libwebrtc)
+## WebRTC (stasel/WebRTC 159.0.0, libwebrtc)
 
 Prebuilt libwebrtc distributed by https://github.com/stasel/WebRTC.
 License files: `LICENSE.md` in the package checkout; `LICENSE` inside

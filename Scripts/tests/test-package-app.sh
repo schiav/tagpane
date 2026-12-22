@@ -37,12 +37,12 @@ expect_fail() { # expect_fail <descrição> <dir> <trecho esperado em stderr>
 }
 
 # A) zip ausente
-D=$(fresh_copy A); rm -f "$D/.local/vendor/WebRTC-M158.xcframework.zip"
+D=$(fresh_copy A); rm -f "$D/.local/vendor/WebRTC-M159.xcframework.zip"
 expect_fail "A: zip ausente" "$D" "zip auditado"
 
 # B) zip adulterado (arquivo novo com outro conteúdo)
-D=$(fresh_copy B); rm -f "$D/.local/vendor/WebRTC-M158.xcframework.zip"
-echo junk >"$D/.local/vendor/WebRTC-M158.xcframework.zip"
+D=$(fresh_copy B); rm -f "$D/.local/vendor/WebRTC-M159.xcframework.zip"
+echo junk >"$D/.local/vendor/WebRTC-M159.xcframework.zip"
 expect_fail "B: zip adulterado" "$D" "SHA-256"
 
 # C) binário do artefato adulterado (1 byte)

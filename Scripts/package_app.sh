@@ -28,10 +28,10 @@ fi
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
 # --- Guardas da cadeia de suprimentos do WebRTC (S02/R-A I1): antes de qualquer build. ---
-# Condições do Sentinel: commit auditado da tag 158.0.0 e zip com SHA-256 dd26ba28…4912.
-WEBRTC_PINNED_REV="3b7fca3bf68209386d7c9818235bd178281f90af"
-WEBRTC_ZIP="$ROOT/.local/vendor/WebRTC-M158.xcframework.zip"
-WEBRTC_SHA="dd26ba28fb9c8dbc82f4be3085e8d112a4e2a4e654e1786a9977a748c24c4912"
+# Condições do Sentinel: commit auditado da tag 159.0.0 e zip com SHA-256 34c3be7f…ffa7.
+WEBRTC_PINNED_REV="bd2581ba9b7303ce058fc29bf8b387736991a930"
+WEBRTC_ZIP="$ROOT/.local/vendor/WebRTC-M159.xcframework.zip"
+WEBRTC_SHA="34c3be7fbb40818e1f56215d58998811771692c8324d4583a1237ecc6fbaffa7"
 
 ACTUAL_REV=$(python3 - "$ROOT/Package.resolved" <<'PY' || true
 import json, sys
@@ -45,7 +45,7 @@ PY
 if [[ "$ACTUAL_REV" != "$WEBRTC_PINNED_REV" ]]; then
   fail "revision do pin webrtc em Package.resolved ('${ACTUAL_REV:-ausente}') difere do auditado ($WEBRTC_PINNED_REV)"
 fi
-[[ -f "$WEBRTC_ZIP" ]] || fail "zip auditado do WebRTC ausente: $WEBRTC_ZIP (obtenha o zip da tag 158.0.0 e confira o SHA-256 $WEBRTC_SHA)"
+[[ -f "$WEBRTC_ZIP" ]] || fail "zip auditado do WebRTC ausente: $WEBRTC_ZIP (obtenha o zip da tag 159.0.0 e confira o SHA-256 $WEBRTC_SHA)"
 ZIP_SHA=$(shasum -a 256 "$WEBRTC_ZIP" | cut -d' ' -f1)
 [[ "$ZIP_SHA" == "$WEBRTC_SHA" ]] || fail "SHA-256 de $WEBRTC_ZIP ($ZIP_SHA) difere do auditado ($WEBRTC_SHA)"
 

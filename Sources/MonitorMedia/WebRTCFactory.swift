@@ -11,7 +11,7 @@ import WebRTC
 /// só de valores `Sendable` (`CodecDescriptor`, `String`).
 public enum WebRTCFactory {
     /// Versão do pacote fixada em Package.swift (a API do ObjC SDK não expõe a versão).
-    public static let pinnedVersion = "158.0.0"
+    public static let pinnedVersion = "159.0.0"
 
     public static func makeFactory() -> RTCPeerConnectionFactory {
         RTCPeerConnectionFactory(
