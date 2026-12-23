@@ -37,16 +37,33 @@ public enum MonitorStatus: Equatable, Sendable {
     /// One candidate exists but its pixel size is not 1024×768 (e.g. 3840×2160 HiDPI).
     case wrongResolution(displayID: UInt32, pixelWidth: Int, pixelHeight: Int)
 
-    public static func evaluate(displays: [DisplayCandidate], primaryID: UInt32) -> MonitorStatus {
+    /// `remembered` is the identity of the screen last seen working as the iPad monitor.
+    public static func evaluate(
+        displays: [DisplayCandidate], primaryID: UInt32, remembered: DisplayIdentity? = nil
+    ) -> MonitorStatus {
         if (try? DisplayTarget.pickExtended(displays: displays, primaryID: primaryID)) != nil { return .ready }
         guard let primary = displays.first(where: { $0.id == primaryID }) else { return .missing }
         let others = displays.filter {
             $0.id != primaryID && !$0.isInternal && !$0.bounds.overlaps(primary.bounds)
         }
-        guard others.count == 1, let d = others.first, d.scaleFactor > 0 else { return .missing }
+        guard let d = fixCandidate(among: others, remembered: remembered), d.scaleFactor > 0 else { return .missing }
         return .wrongResolution(
             displayID: d.id, pixelWidth: Int((d.width * d.scaleFactor).rounded()),
             pixelHeight: Int((d.height * d.scaleFactor).rounded()))
+    }
+
+    /// The only screen whose resolution may be offered for correction; nil rather than a guess.
+    private static func fixCandidate(among others: [DisplayCandidate], remembered: DisplayIdentity?) -> DisplayCandidate? {
+        // A single external is offered even when it does not match: the user may have replaced the dummy.
+        if others.count == 1 { return others.first }
+        guard let remembered else { return nil }
+        let matches = others.filter { $0.identity == remembered }
+        guard matches.count == 1, let match = matches.first, !isAtTargetResolution(match) else { return nil }
+        return match
+    }
+
+    private static func isAtTargetResolution(_ d: DisplayCandidate) -> Bool {
+        d.width == Double(DisplayTarget.width) && d.height == Double(DisplayTarget.height) && d.scaleFactor == 1
     }
 
     public func menuLine(_ strings: Strings = .current) -> String? {

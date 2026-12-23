@@ -24,7 +24,9 @@ public enum DisplayEnumerator {
             }
             return DisplayCandidate(
                 id: id, bounds: DisplayRect(x: b.origin.x, y: b.origin.y, width: b.width, height: b.height),
-                width: b.width, height: b.height, scaleFactor: scale, isInternal: CGDisplayIsBuiltin(id) != 0)
+                width: b.width, height: b.height, scaleFactor: scale, isInternal: CGDisplayIsBuiltin(id) != 0,
+                identity: DisplayIdentity(
+                    vendor: CGDisplayVendorNumber(id), model: CGDisplayModelNumber(id), serial: CGDisplaySerialNumber(id)))
         }
         return (list, CGMainDisplayID())
     }

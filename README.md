@@ -102,7 +102,7 @@ Remembered devices are listed under **Aparelhos** in the menu, where each can be
 
 | What | Where |
 |---|---|
-| Data (TLS files, remembered devices) | `~/Library/Application Support/com.schiav.tagpane/` (dirs 0700) |
+| Data (TLS files, remembered devices, monitor identity) | `~/Library/Application Support/com.schiav.tagpane/` (dirs 0700) |
 | Logs | `~/Library/Logs/Tagpane/`: `app.jsonl`, `session.jsonl`, `media.jsonl` (files 0600, rotated at 5 MB × 3) |
 
 `--data-dir <path>` overrides both: data in `<path>`, logs in `<path>/logs`.

@@ -76,7 +76,7 @@ flowchart LR
   F[repeat timer] -.resends last frame.-> B
 ```
 
-- **Capture.** One `SCStream` on the dummy display, chosen by fixed criteria (not main, external, 1024×768 at scale 1, not overlapping the main display) rather than by name.
+- **Capture.** One `SCStream` on the dummy display, chosen by fixed criteria (not main, external, 1024×768 at scale 1, not overlapping the main display) rather than by name. The identity of the chosen display is remembered, so the resolution fix can be offered for that screen when other externals are connected.
 - **No copy.** The `CVPixelBuffer` from ScreenCaptureKit is wrapped, not copied, and the VideoToolbox encoder reads it directly.
 - **Static screens.** ScreenCaptureKit only delivers frames when the screen changes, so a timer re-sends the last frame when none arrives for a second to keep the iPad from going black.
 - **Codec.** H.264 Constrained Baseline, `packetization-mode=1`, pinned with `setCodecPreferences`; the remote SDP is validated and its ICE candidates are filtered to the host's /24 ([ADR 0002](adr/0002-webrtc-h264-constrained-baseline.md)).
@@ -107,7 +107,7 @@ Every end of a session carries a typed reason (`SignalReason`, for example `USER
 
 ## Logs and data
 
-- Data: `~/Library/Application Support/com.schiav.tagpane/` (`tls/`, the remembered-device file); directories `0700`, files `0600`, written atomically.
+- Data: `~/Library/Application Support/com.schiav.tagpane/` (`tls/`, the remembered-device file, `monitor.json` with the display's vendor, model and serial); directories `0700`, files `0600`, written atomically.
 - Logs: `~/Library/Logs/Tagpane/` with `app.jsonl`, `session.jsonl`, `media.jsonl`, one JSON object per line, rotated at 5 MB × 3.
 - Logs carry codes, phases, counters and fps/kbps. They never carry the PIN, tokens or user agents; tests grep for them.
 - `--data-dir <path>` moves data to `<path>` and logs to `<path>/logs`.

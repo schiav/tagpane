@@ -31,6 +31,22 @@ private final class FakeSwitcher: DisplayModeSwitching, @unchecked Sendable {
         #expect(s.applied.isEmpty)
     }
 
+    @Test func fixesTheMonitorThatIsStillTheCorrectableOne() throws {
+        let s = FakeSwitcher(modes: [target])
+        let status = MonitorStatus.wrongResolution(displayID: 7, pixelWidth: 3840, pixelHeight: 2160)
+        #expect(try DisplayResolutionFixer.fix(displayID: 7, ifStillCorrectable: status, using: s))
+        #expect(s.applied.count == 1 && s.applied[0].1 == 7)
+    }
+
+    @Test(arguments: [
+        MonitorStatus.wrongResolution(displayID: 8, pixelWidth: 3840, pixelHeight: 2160), .missing, .ready,
+    ])
+    func staleMenuDisplayIDChangesNothing(status: MonitorStatus) throws {
+        let s = FakeSwitcher(modes: [target])
+        #expect(try !DisplayResolutionFixer.fix(displayID: 7, ifStillCorrectable: status, using: s))
+        #expect(s.applied.isEmpty)
+    }
+
     @Test func configurationErrorPropagates() {
         let s = FakeSwitcher(modes: [target])
         s.failure = .configurationFailed(1001)

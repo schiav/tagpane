@@ -23,6 +23,16 @@ public enum DisplayFixError: Error, Equatable, Sendable {
 }
 
 public enum DisplayResolutionFixer {
+    /// Fixes `displayID` only if a fresh `status` still names it as the correctable monitor (the menu may be
+    /// stale). Returns false, without touching any display, otherwise.
+    public static func fix(
+        displayID: UInt32, ifStillCorrectable status: MonitorStatus, using switcher: some DisplayModeSwitching
+    ) throws(DisplayFixError) -> Bool {
+        guard case .wrongResolution(displayID, _, _) = status else { return false }
+        try fix(displayID: displayID, using: switcher)
+        return true
+    }
+
     public static func fix(displayID: UInt32, using switcher: some DisplayModeSwitching) throws(DisplayFixError) {
         guard let mode = DisplayModeChooser.pick(from: switcher.availableModes(displayID: displayID)) else {
             throw .noSuitableMode

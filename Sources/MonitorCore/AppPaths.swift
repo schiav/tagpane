@@ -40,6 +40,8 @@ public struct AppPaths: Sendable, Equatable {
 
     /// Remembered devices (token hashes only), mode 0600.
     public var devicesFile: URL { dataDirectory.appendingPathComponent("devices.json") }
+    /// Identity of the screen used as the iPad monitor, mode 0600.
+    public var monitorFile: URL { dataDirectory.appendingPathComponent("monitor.json") }
     public var tlsDirectory: URL { dataDirectory.appendingPathComponent("tls", isDirectory: true) }
     /// Startup, WebRTC and screen-recording probe lines (replaces the spike's `s03`/`s04` files).
     public var appLog: URL { logsDirectory.appendingPathComponent("app.jsonl") }

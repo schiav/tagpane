@@ -17,7 +17,21 @@ public struct DisplayRect: Equatable, Sendable {
     }
 }
 
+/// Hardware identity as CoreGraphics reports it. Unlike `CGDirectDisplayID` it survives reconnects and reboots.
+/// The serial is personal hardware data: never log it.
+public struct DisplayIdentity: Equatable, Sendable, Codable {
+    public var vendor: UInt32
+    public var model: UInt32
+    /// Often 0 on HDMI dummies; two identical ones then share an identity.
+    public var serial: UInt32
+
+    public init(vendor: UInt32, model: UInt32, serial: UInt32) {
+        self.vendor = vendor; self.model = model; self.serial = serial
+    }
+}
+
 public struct DisplayCandidate: Equatable, Sendable {
+    public var identity: DisplayIdentity?
     public var id: UInt32
     /// Retângulo em pontos, no espaço global de coordenadas.
     public var bounds: DisplayRect
@@ -27,9 +41,12 @@ public struct DisplayCandidate: Equatable, Sendable {
     public var scaleFactor: Double
     public var isInternal: Bool
 
-    public init(id: UInt32, bounds: DisplayRect, width: Double, height: Double, scaleFactor: Double, isInternal: Bool) {
+    public init(
+        id: UInt32, bounds: DisplayRect, width: Double, height: Double, scaleFactor: Double, isInternal: Bool,
+        identity: DisplayIdentity? = nil
+    ) {
         self.id = id; self.bounds = bounds; self.width = width; self.height = height
-        self.scaleFactor = scaleFactor; self.isInternal = isInternal
+        self.scaleFactor = scaleFactor; self.isInternal = isInternal; self.identity = identity
     }
 }
 

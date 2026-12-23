@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let disconnectNotifier = DisconnectNotifier()
     private var monitorStatus: MonitorStatus = .ready
     private var monitorCheckedAt = Date.distantPast
+    private lazy var monitorIdentity = MonitorIdentityStore(file: Self.paths.monitorFile)
     private var monitorRefresh: MonitorRefreshCoordinator?
     private var screenObserver: NSObjectProtocol?
     private let approveItem = NSMenuItem(title: AppDelegate.tr(.menuApprove), action: #selector(approve), keyEquivalent: "")
@@ -176,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func currentMonitorStatus() -> MonitorStatus {
         if Date().timeIntervalSince(monitorCheckedAt) >= 1 {
             let (displays, primary) = DisplayEnumerator.current()
-            monitorStatus = MonitorStatus.evaluate(displays: displays, primaryID: primary)
+            monitorStatus = monitorIdentity.status(displays: displays, primaryID: primary)
             monitorCheckedAt = Date()
         }
         return monitorStatus
@@ -322,8 +323,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fixMonitor(displayID: id)
     }
     private func fixMonitor(displayID id: UInt32) {
+        monitorCheckedAt = .distantPast   // the screens may have changed since the menu was built
         do {
-            try DisplayResolutionFixer.fix(displayID: id, using: CoreGraphicsDisplayModeSwitcher())
+            // A stale ID changes nothing; the refresh below updates the menu either way.
+            _ = try DisplayResolutionFixer.fix(
+                displayID: id, ifStillCorrectable: currentMonitorStatus(), using: CoreGraphicsDisplayModeSwitcher())
         } catch {
             let alert = NSAlert()
             alert.messageText = Self.tr(.fixFailedTitle)
