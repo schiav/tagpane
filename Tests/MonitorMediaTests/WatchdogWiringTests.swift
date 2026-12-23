@@ -94,13 +94,23 @@ final class Failures: @unchecked Sendable {
     /// R-M6 I2: the sender is stalled (counters flat) but every report has a NEW timestamp.
     @Test func stalledSenderWithFreshTimestampsEndsTheSessionWithStatsTimeout() async throws {
         let peer = FakePeer(), clock = TestClock(), events = Events(), failures = Failures()
-        let e = make(peer: peer, clock: clock, events: events, failures: failures)
+        let reports = Reports()
+        let e = make(peer: peer, clock: clock, events: events, failures: failures, reports: reports)
         _ = try await e.start(displayID: 1)
         let stalled = (1...2_000).map {
             SendStatsSample(timeMs: Double($0) * 1_000, bytesSent: 5_000, framesSent: 50, qualityLimitationReason: nil)
         }
         peer.setSamples(stalled)
-        clock.advance(20.5)
+        // The first sample counts as progress (0 -> 5,000 bytes): the engine must consume it before the clock moves.
+        try await waitFor { !reports.all.isEmpty }
+        #expect(!reports.all.isEmpty)
+        // Steps shorter than the limit, with samples consumed in between: if a fresh report counted as progress,
+        // the deadline would keep moving and never expire.
+        for _ in 0..<5 {
+            clock.advance(5)
+            let seen = reports.all.count
+            try await waitFor { reports.all.count >= seen + 2 }
+        }
         try await waitFor { failures.all.count == 1 }
         #expect(failures.all == [.iceFailed])
         #expect(events.names.contains("stats-timeout"))
