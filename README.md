@@ -33,7 +33,7 @@ It exists because the target iPad, an **iPad mini 3 stuck on iOS 12.5.8**, canno
   About 7× less CPU and 4× less memory at the same frame rate (1024×768). One scenario on one iPad; it does not measure start-up, long sessions or other hardware.
 - **Works on a real iPad mini 3 / iOS 12.5.8.** In the spike gate (three consecutive sessions of 6–8 minutes) video started about 1 s after approval, at a median of 29.2 fps ([`docs/spike/resultado-spike.md`](docs/spike/resultado-spike.md), in Portuguese). Results of the longer soak run are not published in this repository, so no long-session figures are claimed.
 - **No Xcode, no build step for the receiver.** Command Line Tools only; the receiver is ES5 served as-is.
-- **715 Swift tests** (Swift Testing), receiver tests in JavaScriptCore and offline script tests, all behind one command: `Scripts/verify.sh`.
+- **718 Swift tests** (Swift Testing), receiver tests in JavaScriptCore and offline script tests, all behind one command: `Scripts/verify.sh`.
 - **Reviewed.** Independent bug-hunting and security reviews are in [`docs/reviews/`](docs/reviews/); decisions are recorded as [ADRs](docs/adr/README.md).
 
 ## How it works

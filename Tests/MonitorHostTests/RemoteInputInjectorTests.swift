@@ -82,11 +82,37 @@ import Testing
         #expect(b.events.last == .click(x: 2432, y: 384, count: 1))
     }
 
-    @Test func scrollMovesThePointerOnceAndKeepsFractions() {
+    /// Sentinel C1: the display moved between two quick taps.
+    @Test func aSecondTapNeverReusesAPointOutsideTheMovedDisplay() {
+        let (i, b) = make()
+        i.handle(.tap(x: 0, y: 0.5)); i.drain()
+        b.display = DisplayRect(x: 1940, y: 0, width: 1024, height: 768)
+        b.now = 0.2
+        i.handle(.tap(x: 0, y: 0.5)); i.drain()
+        #expect(b.events.last == .click(x: 1940, y: 384, count: 1))
+    }
+
+    /// Sentinel C3: a stalled queue keeps a bounded backlog and recovers.
+    @Test func theBacklogIsBounded() {
+        let (i, b) = make()
+        let gate = DispatchSemaphore(value: 0)
+        i.holdQueue(until: gate)
+        for _ in 0..<500 { i.handle(.tap(x: 0.5, y: 0.5)) }
+        gate.signal()
+        i.drain()
+        #expect(clicks(b.events) == RemoteInputInjector.maxPending)
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(clicks(b.events) == RemoteInputInjector.maxPending + 1)
+    }
+
+    /// Sentinel C2: the pointer is brought back before every scroll event (the Mac's mouse may have moved it).
+    @Test func everyScrollFollowsAMoveToItsPointAndKeepsFractions() {
         let (i, b) = make()
         for _ in 0..<4 { i.handle(.scroll(x: 0, y: 0, dx: 0, dy: 1.5)) }
         i.drain()
-        #expect(b.events.filter { if case .move = $0 { true } else { false } }.count == 1)
+        for (n, event) in b.events.enumerated() {
+            if case .scroll(let x, let y, _, _) = event { #expect(n > 0 && b.events[n - 1] == .move(x: x, y: y)) }
+        }
         let total = b.events.reduce(0) { if case .scroll(_, _, _, let dy) = $1 { $0 + Int(dy) } else { $0 } }
         #expect(total == 6)
     }

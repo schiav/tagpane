@@ -12,6 +12,10 @@ public struct DisplayRect: Equatable, Sendable {
 
     var isFinite: Bool { [x, y, width, height].allSatisfy(\.isFinite) }
 
+    public func contains(x px: Double, y py: Double) -> Bool {
+        px >= x && px < x + width && py >= y && py < y + height
+    }
+
     public func overlaps(_ o: DisplayRect) -> Bool {
         x < o.x + o.width && o.x < x + width && y < o.y + o.height && o.y < y + height
     }

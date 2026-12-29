@@ -21,8 +21,9 @@ public final class RemoteInputInjector: @unchecked Sendable {
     private let clock: @Sendable () -> TimeInterval
     private let post: @Sendable (PointerEvent) -> Void
     private let allows: @Sendable (Double, Double) -> Bool
-    /// Bumped by `discardPending`; a gesture queued under an older value is dropped.
-    private let generation = OSAllocatedUnfairLock(initialState: 0)
+    private struct Backlog { var generation = 0; var pending = 0 }
+    /// `generation` is bumped by `discardPending`; a gesture queued under an older value is dropped.
+    private let backlog = OSAllocatedUnfairLock(initialState: Backlog())
     // Only touched on `queue`.
     private var lastTap: (x: Double, y: Double, at: TimeInterval, count: Int)?
     private var lastScroll: (x: Double, y: Double, at: TimeInterval)?
@@ -33,6 +34,8 @@ public final class RemoteInputInjector: @unchecked Sendable {
     static let menuBarBandHeight = 40.0
     /// A menu bar click may open Tagpane's menu; the guard only learns of it at `menuWillOpen`.
     static let menuBarCooldown = 0.5
+    /// Clicks take longer to post than they may arrive; beyond this the newest gestures are dropped, not delayed.
+    static let maxPending = 30
     static let multiClickInterval = 0.5
     static let multiClickDistance = 24.0
     static let scrollGap = 0.3
@@ -48,15 +51,21 @@ public final class RemoteInputInjector: @unchecked Sendable {
     }
 
     public func handle(_ input: RemoteInput) {
-        let queued = generation.withLock { $0 }
+        let queued = backlog.withLock { b -> Int? in
+            guard b.pending < Self.maxPending else { return nil }
+            b.pending += 1
+            return b.generation
+        }
+        guard let queued else { return }
         queue.async {
-            guard queued == self.generation.withLock({ $0 }) else { return }
+            let current = self.backlog.withLock { b -> Int in b.pending -= 1; return b.generation }
+            guard queued == current else { return }
             self.process(input)
         }
     }
 
     /// Drops every gesture not yet processed (touch control turned off, session over).
-    public func discardPending() { generation.withLock { $0 += 1 } }
+    public func discardPending() { backlog.withLock { $0.generation += 1 } }
 
     /// Stalls the queue until `gate` is signalled (tests).
     func holdQueue(until gate: DispatchSemaphore) { queue.async { gate.wait() } }
@@ -77,7 +86,8 @@ public final class RemoteInputInjector: @unchecked Sendable {
         case .tap(let fx, let fy):
             var p = RemoteInput.point(x: fx, y: fy, in: display)
             var count = 1
-            if let l = lastTap, now - l.at <= Self.multiClickInterval, hypot(p.x - l.x, p.y - l.y) <= Self.multiClickDistance {
+            // The display may have moved since the last tap: its point is reused only while still inside.
+            if let l = lastTap, display.contains(x: l.x, y: l.y), now - l.at <= Self.multiClickInterval, hypot(p.x - l.x, p.y - l.y) <= Self.multiClickDistance {
                 count = l.count + 1
                 p = (l.x, l.y)   // a finger never lands twice on the same pixel; a double click must
             }
@@ -100,16 +110,17 @@ public final class RemoteInputInjector: @unchecked Sendable {
             let p = RemoteInput.point(x: fx, y: fy, in: display)
             guard allows(p.x, p.y) else { lastScroll = nil; return }
             let continues = lastScroll.map { $0.x == p.x && $0.y == p.y && now - $0.at <= Self.scrollGap } ?? false
-            if !continues {
-                remainder = (0, 0)
-                post(.move(x: p.x, y: p.y))   // the window under the pointer is the one that scrolls
-            }
+            if !continues { remainder = (0, 0) }
             lastScroll = (p.x, p.y, now)
             lastTap = nil
             remainder.dx += dx; remainder.dy += dy
             let ix = remainder.dx.rounded(.towardZero), iy = remainder.dy.rounded(.towardZero)
             remainder.dx -= ix; remainder.dy -= iy
-            if ix != 0 || iy != 0 { post(.scroll(x: p.x, y: p.y, dx: Int32(ix), dy: Int32(iy))) }
+            guard ix != 0 || iy != 0 else { return }
+            // The window under the pointer is the one that scrolls, and the Mac's own mouse may have moved it to
+            // another display since the last event: bring it back every time.
+            post(.move(x: p.x, y: p.y))
+            post(.scroll(x: p.x, y: p.y, dx: Int32(ix), dy: Int32(iy)))
         }
     }
 

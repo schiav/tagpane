@@ -67,8 +67,9 @@ Desligado por padrão e ligado por aparelho, só pelo menu do Mac ([ADR 0012](ad
 **Ameaça.** Um iPad liberado, quem o tiver em mãos, ou quem roubar o token dele (e alcançar o Mac pela rede) pode
 clicar, clicar com o botão direito e rolar em **tudo o que estiver na tela do iPad**, incluindo Ajustes do Sistema,
 janelas arrastadas para lá e a barra de menus daquela tela, se houver. As exceções são o menu, os alertas e as
-janelas do próprio Tagpane, que são bloqueados. Trate um iPad liberado como um mouse do Mac naquela tela. Não há
-teclado, mas o que for operável só com cliques continua ao alcance.
+janelas do próprio Tagpane, que são bloqueados. Trate um iPad liberado como um mouse do Mac naquela tela. O Tagpane não envia
+teclas, mas isso não impede a digitação: com os Ajustes do Sistema nessa tela, dá para ligar o Teclado de Acessibilidade
+do macOS só com cliques e digitar por ele.
 
 **O que limita:**
 
@@ -79,7 +80,8 @@ teclado, mas o que for operável só com cliques continua ao alcance.
 - clique nos 40 pontos do topo da tela descarta todos os gestos por 500 ms, porque pode abrir o menu do Tagpane;
 - 60 mensagens `input` por segundo, excesso descartado (aparelho sem permissão fica no limite de 10 por segundo, e
   estourar derruba a conexão);
-- sem arrastar, selecionar texto ou digitar.
+- mais de 1.000 mensagens `input` por segundo derruba a conexão, mesmo de aparelho liberado; no máximo 30 gestos na fila;
+- sem arrastar nem selecionar texto; o Tagpane não envia teclas.
 
 **Como desligar:** desmarque **Aparelhos > (aparelho) > Permitir controle por toque** (vale na hora e descarta os
 gestos na fila). Se o iPad ou o token sumiu, use **Esquecer…** no mesmo submenu: apaga o registro e derruba a

@@ -181,6 +181,18 @@ final class InputProbe: @unchecked Sendable {
         #expect(probe.got.isEmpty && conn.closed == nil)
     }
 
+    /// Sentinel C3: neither a revoked nor an allowed device may flood without a ceiling.
+    @Test(arguments: [true, false])
+    func aFloodEndsTheSession(stillAllowed: Bool) throws {
+        let (c, conn, _, probe) = try streaming(enabled: true)
+        if !stillAllowed { #expect(c.setTouchControl(deviceId: try deviceId(c), allowed: false)) }
+        for _ in 0..<RemoteInput.floodPerSecond { c.onText(input("scroll", dy: "1"), from: conn) }
+        #expect(conn.closed == nil)
+        c.onText(input("scroll", dy: "1"), from: conn)
+        #expect(conn.closed != nil && conn.lastCode == "RATE_LIMITED")
+        #expect(probe.got.count == (stillAllowed ? RemoteInput.ratePerSecond : 0))
+    }
+
     /// Nothing legitimate sends input before `playing`, permitted device or not.
     @Test(arguments: [true, false])
     func aNegotiatingSessionCannotFloodPastTheSignalingLimit(allowed: Bool) throws {

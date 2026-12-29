@@ -116,7 +116,7 @@ Both messages carry the protocol version `v`, like the others.
 | `input-state` | host → receiver | `enabled`. Sent `true` when an allowed device starts streaming with Accessibility granted; `true` or `false` when the menu choice changes during streaming; `false` when a gesture finds Accessibility removed. |
 | `input` | receiver → host | `sessionId`, `kind` (`tap`, `right-click`, `scroll`), `x`, `y` (0 to 1, fractions of the video image), `dx`, `dy` (display points, at most 2000 in magnitude; zero for clicks). No other fields; at most 256 bytes. |
 
-A well-formed gesture that is not allowed (no permission, not streaming, wrong session) is dropped without an error. The budget is 60 per second, excess dropped, only for the streaming session of a device that has, or had in that session, the permission. Otherwise `input` counts against the signalling limit of 10 messages per second, and exceeding it ends the connection with `RATE_LIMITED`.
+A well-formed gesture that is not allowed (no permission, not streaming, wrong session) is dropped without an error. The budget is 60 per second, excess dropped, only for the streaming session of a device that has, or had in that session, the permission. Otherwise `input` counts against the signalling limit of 10 messages per second, and exceeding it ends the connection with `RATE_LIMITED`. So does passing 1,000 per second on any device. At most 30 gestures wait in the injector; newer ones are dropped.
 
 The injector maps positions into the current bounds of the iPad's display and works on its own serial queue; queued gestures are discarded when the permission is turned off or the session ends. `OwnUIGuard` refuses every gesture while Tagpane's menu or an alert is open, on any point where the frontmost window is Tagpane's, and when the window list cannot be read. Two taps within 0.5 s and 24 points make a double click. After a click in the top 40 points of the display, all gestures are dropped for 500 ms.
 
@@ -135,7 +135,7 @@ The injector maps positions into the current bounds of the iPad's display and wo
 
 | Layer | Where | What it covers |
 |---|---|---|
-| Swift Testing | `Tests/Monitor{Core,Net,Media,Host}Tests` | 715 tests: protocol parsing with hostile input, pairing and rate limits, session state machine and races, TLS and routes against a live local server, media engine with a fake peer and real libwebrtc offers, host orchestration with fakes |
+| Swift Testing | `Tests/Monitor{Core,Net,Media,Host}Tests` | 718 tests: protocol parsing with hostile input, pairing and rate limits, session state machine and races, TLS and routes against a live local server, media engine with a fake peer and real libwebrtc offers, host orchestration with fakes |
 | JavaScriptCore | `Tests/receiver/` (run by `Tests/receiver/run.sh`) | The ES5 receiver in a headless `jsc` harness, plus a guard that rejects syntax newer than ES5 |
 | Scripts | `Scripts/tests/` | TLS issuing and renewal, packaging (including the WebRTC checksum guards), install, signing identity, soak report, licenses, and a guard that fails if personal data is committed |
 

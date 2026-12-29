@@ -128,6 +128,7 @@ public final class SessionController: Sendable {
         var stopped: [String] = []
         var limiter = MessageRateLimiter()
         var inputLimiter = MessageRateLimiter(limit: RemoteInput.ratePerSecond)
+        var inputFloodLimiter = MessageRateLimiter(limit: RemoteInput.floodPerSecond)
         /// Gestures accepted in this session (only the count is ever logged).
         var gestures = 0
         /// Touch was turned off during this session: gestures already in flight keep the input budget.
@@ -530,7 +531,10 @@ extension SessionController.State {
         if entry.state == .session, raw.utf8.count <= RemoteInput.maxMessageBytes,
             case .success(.input(let sid, let input)) = SignalProtocol.parse(raw)
         {
-            if usesInputBudget(id, entry) { return handleInput(id, sessionID: sid, input, t, &fx, c) }
+            if usesInputBudget(id, entry) {
+                guard entries[id]?.inputFloodLimiter.allow(now: t) == true else { return fail(id, .rateLimited, &fx) }
+                return handleInput(id, sessionID: sid, input, t, &fx, c)
+            }
             gesture = (sid, input)
         }
         let allowed = entry.limiter.allow(now: t)

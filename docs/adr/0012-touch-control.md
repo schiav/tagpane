@@ -13,12 +13,12 @@ Touch was left out of 1.0 because it turns a one-way video product into one with
 - **Events:** mouse move, left and right click and pixel scrolling, posted with `CGEvent`. They need the Accessibility permission (ADR 0009).
 - **Permission:** per remembered device, off by default, changed only from the Mac menu (Devices > device > Allow touch control). It is stored with the device record.
 - **Scope:** the receiver sends positions as fractions of the video image and the host maps them into the bounds of the iPad's display. Tagpane's own menu, alerts and windows refuse gestures, so an allowed iPad cannot use them to approve another device or change a permission.
-- **Limits:** a separate budget of 60 `input` messages per second (excess is dropped) for the streaming session of a device that has, or had in that session, the permission; everyone else stays under the signalling limit of 10 per second.
+- **Limits:** a separate budget of 60 `input` messages per second (excess is dropped) for the streaming session of a device that has, or had in that session, the permission; everyone else stays under the signalling limit of 10 per second. Above 1,000 per second the connection is closed for any device, and at most 30 gestures wait in the injector.
 
 ## Consequences
 
 - An allowed iPad, whoever holds it, or whoever steals its token can click anything shown on that display, including System Settings and windows dragged there ([`security.md`](../security.md)).
-- No window dragging, text selection, keyboard or multi-touch on the Mac.
+- No window dragging, text selection, keyboard or multi-touch on the Mac. Tagpane sends no keys, but clicks alone can turn on the macOS Accessibility Keyboard from System Settings and type with it.
 - A click within 40 points of the top of the display drops all gestures for 500 ms, because it may open Tagpane's menu before the guard learns of it.
 - Removing Accessibility during a session is only noticed at the next gesture, which is dropped; the iPad is told and the menu check mark stays on.
 - The WebSocket runs over TCP, so after a Wi-Fi stall gestures arrive late, in a burst.

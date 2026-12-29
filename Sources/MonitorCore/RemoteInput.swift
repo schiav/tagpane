@@ -11,6 +11,9 @@ public enum RemoteInput: Equatable, Sendable {
     static let maxMessageBytes = 256
     /// Excess is dropped (a Wi-Fi stall delivers a burst); it never ends the session.
     static let ratePerSecond = 60
+    /// Above this the sender is not our receiver (it sends about 30 per second; the margin is for the burst after a
+    /// Wi-Fi stall) and the connection is closed.
+    static let floodPerSecond = 1_000
     static let maxDelta = 2_000.0
 
     static func parse(kind: String, x: Double, y: Double, dx: Double, dy: Double) -> RemoteInput? {
