@@ -5,6 +5,7 @@ import Foundation
 public enum RemoteInput: Equatable, Sendable {
     case tap(x: Double, y: Double)
     case scroll(x: Double, y: Double, dx: Double, dy: Double)
+    case rightClick(x: Double, y: Double)
 
     /// Messages above this size are never treated as input.
     static let maxMessageBytes = 256
@@ -16,6 +17,7 @@ public enum RemoteInput: Equatable, Sendable {
         guard (0...1).contains(x), (0...1).contains(y), abs(dx) <= maxDelta, abs(dy) <= maxDelta else { return nil }
         switch kind {
         case "tap": return dx == 0 && dy == 0 ? .tap(x: x, y: y) : nil
+        case "right-click": return dx == 0 && dy == 0 ? .rightClick(x: x, y: y) : nil
         case "scroll": return .scroll(x: x, y: y, dx: dx, dy: dy)
         default: return nil
         }

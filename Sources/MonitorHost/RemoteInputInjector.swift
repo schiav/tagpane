@@ -9,6 +9,7 @@ public enum PointerEvent: Equatable, Sendable {
     case move(x: Double, y: Double)
     case click(x: Double, y: Double, count: Int)
     case scroll(x: Double, y: Double, dx: Int32, dy: Int32)
+    case rightClick(x: Double, y: Double)
 }
 
 /// SPIKE: turns touch gestures into mouse events, always inside the iPad's display. Needs Accessibility; without it
@@ -74,6 +75,14 @@ public final class RemoteInputInjector: @unchecked Sendable {
             lastScroll = nil
             post(.move(x: p.x, y: p.y))
             post(.click(x: p.x, y: p.y, count: count))
+        case .rightClick(let fx, let fy):
+            let p = RemoteInput.point(x: fx, y: fy, in: display)
+            // A context menu (or a refusal) ends any click or scroll sequence.
+            lastTap = nil
+            lastScroll = nil
+            guard allows(p.x, p.y) else { return }
+            post(.move(x: p.x, y: p.y))
+            post(.rightClick(x: p.x, y: p.y))
         case .scroll(let fx, let fy, let dx, let dy):
             let p = RemoteInput.point(x: fx, y: fy, in: display)
             guard allows(p.x, p.y) else { lastScroll = nil; return }
@@ -98,8 +107,8 @@ public final class RemoteInputInjector: @unchecked Sendable {
     }
 
     public static let postToSystem: @Sendable (PointerEvent) -> Void = { event in
-        func mouse(_ type: CGEventType, _ x: Double, _ y: Double, _ count: Int) {
-            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)
+        func mouse(_ type: CGEventType, _ x: Double, _ y: Double, _ count: Int, _ button: CGMouseButton = .left) {
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: button)
             if count > 0 { e?.setIntegerValueField(.mouseEventClickState, value: Int64(count)) }
             e?.post(tap: .cghidEventTap)
         }
@@ -110,6 +119,10 @@ public final class RemoteInputInjector: @unchecked Sendable {
             mouse(.leftMouseDown, x, y, count)
             usleep(15_000)   // some controls ignore a zero-length press
             mouse(.leftMouseUp, x, y, count)
+        case .rightClick(let x, let y):
+            mouse(.rightMouseDown, x, y, 1, .right)
+            usleep(15_000)
+            mouse(.rightMouseUp, x, y, 1, .right)
         case .scroll(let x, let y, let dx, let dy):
             // Positive wheel values move the content down/right: it follows the finger.
             let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)

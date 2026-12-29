@@ -472,6 +472,7 @@
       setStatus: setStatus,
       setFullscreen: setFullscreen,
       overlayVisible: overlayVisible,
+      diagVisible: function () { return diagOpen; },
       toggleOverlay: toggleUi,
       showPlay: showPlay,
       setStats: setStats,

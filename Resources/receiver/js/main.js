@@ -246,6 +246,7 @@
       video: ui.video,
       enabled: function () { return inputOn && paired && model.state === 'STREAMING'; },
       overlayVisible: ui.overlayVisible,
+      diagVisible: ui.diagVisible,
       toggleOverlay: ui.toggleOverlay,
       send: function (e) {
         send({ v: VERSION, type: 'input', sessionId: sessionId, kind: e.kind, x: e.x, y: e.y, dx: e.dx, dy: e.dy });

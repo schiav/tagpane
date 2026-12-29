@@ -57,6 +57,31 @@ import Testing
         #expect(b.events.last == .click(x: 2432, y: 384, count: 1))
     }
 
+    @Test func rightClickMovesAndClicksInsideTheIPadDisplay() {
+        let (i, b) = make()
+        i.handle(.rightClick(x: 1, y: 1)); i.drain()
+        #expect(b.events == [.move(x: 2943, y: 767), .rightClick(x: 2943, y: 767)])
+    }
+
+    @Test func rightClickOnTagpaneOrWithoutTheDisplayPostsNothing() {
+        let (i, b) = make()
+        b.blocked = true
+        i.handle(.rightClick(x: 0.5, y: 0.5)); i.drain()
+        b.blocked = false
+        b.display = nil
+        i.handle(.rightClick(x: 0.5, y: 0.5)); i.drain()
+        #expect(b.events.isEmpty)
+    }
+
+    @Test func rightClickRestartsTheDoubleClickCount() {
+        let (i, b) = make()
+        i.handle(.tap(x: 0.5, y: 0.5))
+        i.handle(.rightClick(x: 0.5, y: 0.5))
+        i.handle(.tap(x: 0.5, y: 0.5))
+        i.drain()
+        #expect(b.events.last == .click(x: 2432, y: 384, count: 1))
+    }
+
     @Test func scrollMovesThePointerOnceAndKeepsFractions() {
         let (i, b) = make()
         for _ in 0..<4 { i.handle(.scroll(x: 0, y: 0, dx: 0, dy: 1.5)) }

@@ -1,5 +1,6 @@
 // SPIKE: touch control. Turns one-finger gestures on the video into tap/scroll messages for the Mac. ES5.
-// Tap = click; one-finger drag = scroll (only at 100% zoom); holding a corner = Tagpane's own overlay.
+// Tap = click; one-finger drag = scroll (only at 100% zoom), coasting after a flick; holding still = right click,
+// or Tagpane's own overlay on a corner.
 // Two fingers, and dragging while zoomed in, are left to Safari (pinch zoom and panning).
 (function (root) {
   'use strict';
@@ -11,6 +12,14 @@
   var CORNER = 90;      // CSS px, size of the corner areas that open the overlay
   var FLUSH_MS = 33;    // about 30 scroll messages per second
   var ZOOMED = 1.02;
+
+  // Inertia after a flick; tune on the iPad. Speeds in CSS px per ms, times in ms.
+  var VELOCITY_WINDOW_MS = 100;  // only the end of the drag counts, so a finger at rest does not coast
+  var COAST_MIN_SPEED = 0.1;     // slower releases do not coast
+  var COAST_MAX_SPEED = 3;
+  var COAST_STOP_SPEED = 0.02;
+  var COAST_TAU_MS = 325;        // exponential decay; total distance <= speed * tau
+  var COAST_MAX_MS = 2000;
 
   // Where the image is inside the video box (object-fit: contain leaves bars).
   function imageRect(box, vw, vh) {
@@ -38,11 +47,28 @@
     return d && d.clientWidth > 0 && root.innerWidth > 0 ? d.clientWidth / root.innerWidth : 1;
   }
 
-  // o: { video, enabled(), send({kind,x,y,dx,dy}), overlayVisible(), toggleOverlay(), zoom() (tests) }
+  // Release velocity from the moves [{ t, dx, dy }] of the last VELOCITY_WINDOW_MS; null = too slow to coast.
+  function releaseVelocity(moves, startedAt, now) {
+    var sx = 0, sy = 0, i;
+    for (i = 0; i < moves.length; i++) {
+      if (now - moves[i].t < VELOCITY_WINDOW_MS) { sx += moves[i].dx; sy += moves[i].dy; }
+    }
+    // The floor keeps a single early move from reading as a huge speed.
+    var span = Math.max(FLUSH_MS, Math.min(VELOCITY_WINDOW_MS, now - startedAt));
+    var vx = sx / span, vy = sy / span;
+    var speed = Math.sqrt(vx * vx + vy * vy);
+    if (speed < COAST_MIN_SPEED) { return null; }
+    var k = Math.min(1, COAST_MAX_SPEED / speed);
+    return { x: vx * k, y: vy * k };
+  }
+
+  // o: { video, enabled(), send({kind,x,y,dx,dy}), overlayVisible(), diagVisible(), toggleOverlay(), zoom() (tests) }
   function attach(o) {
     var video = o.video;
     var zoom = o.zoom || pageZoom;
-    var g = null; // { mode: 'wait'|'scroll'|'held'|'ignore', x0, y0, x, y, at, img, zoom, dx, dy }
+    // { mode: 'wait'|'scroll'|'held'|'ignore', x0, y0, x, y, at, img, zoom, dx, dy, t0, moves }
+    var g = null;
+    var coast = null; // { vx, vy, t0, last, at, scale, timer }
     var holdTimer = null;
     var flushTimer = null;
 
@@ -57,7 +83,55 @@
 
     function ignore() { flush(); stopHold(); g = { mode: 'ignore' }; }
 
+    function panelOpen() { return o.overlayVisible() || o.diagVisible(); }
+
+    // enabled() is false once the Mac turns control off or the session/socket is gone.
+    function mayCoast() { return o.enabled() && !panelOpen() && !(root.document && root.document.hidden); }
+
+    // Returns true when it interrupted a scroll that was still coasting.
+    function stopCoast() {
+      if (!coast) { return false; }
+      var running = mayCoast();
+      root.clearTimeout(coast.timer);
+      coast = null;
+      return running;
+    }
+
+    function coastStep() {
+      var c = coast, now = Date.now();
+      if (!mayCoast() || now - c.t0 > COAST_MAX_MS) { coast = null; return; }
+      var k = Math.exp(-(now - c.last) / COAST_TAU_MS);
+      var reach = COAST_TAU_MS * (1 - k) / c.scale;
+      o.send({ kind: 'scroll', x: c.at.x, y: c.at.y, dx: c.vx * reach, dy: c.vy * reach });
+      c.vx *= k; c.vy *= k; c.last = now;
+      if (Math.sqrt(c.vx * c.vx + c.vy * c.vy) < COAST_STOP_SPEED) { coast = null; return; }
+      c.timer = root.setTimeout(coastStep, FLUSH_MS);
+    }
+
+    function startCoast(from) {
+      var now = Date.now();
+      var v = releaseVelocity(from.moves, from.t0, now);
+      if (!v || !mayCoast()) { return; }
+      coast = { vx: v.x, vy: v.y, t0: now, last: now, at: from.at, scale: from.img.scale,
+        timer: root.setTimeout(coastStep, FLUSH_MS) };
+    }
+
+    // The finger stayed still for HOLD_MS: overlay on a corner, right click elsewhere.
+    function onHold(corner, interrupted) {
+      holdTimer = null;
+      if (!g || g.mode !== 'wait') { return; }
+      g.mode = 'held';
+      if (corner) {
+        if (!o.overlayVisible()) { o.toggleOverlay(); }
+        return;
+      }
+      // g.panel: the overlay may hide itself during the hold; that hold was still meant for it.
+      if (interrupted || g.panel || panelOpen() || !g.at || !o.enabled()) { return; }
+      o.send({ kind: 'right-click', x: g.at.x, y: g.at.y, dx: 0, dy: 0 });
+    }
+
     function onStart(ev) {
+      var interrupted = stopCoast(); // any new touch stops the coasting, and that touch does not click
       if (!o.enabled()) { g = null; return; }
       if (ev.touches.length !== 1) { ignore(); return; }
       var t = ev.touches[0];
@@ -66,14 +140,10 @@
       stopHold();
       if (!img) { g = { mode: 'ignore' }; return; }
       g = { mode: 'wait', x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY,
-        at: fraction(img, t.clientX, t.clientY), img: img, zoom: zoom(), dx: 0, dy: 0 };
+        at: fraction(img, t.clientX, t.clientY), img: img, zoom: zoom(), dx: 0, dy: 0,
+        t0: Date.now(), moves: [], panel: panelOpen(), interrupted: interrupted };
       var corner = inCorner(box, t.clientX, t.clientY);
-      holdTimer = root.setTimeout(function () {
-        holdTimer = null;
-        if (!g || g.mode !== 'wait') { return; }
-        g.mode = 'held';
-        if (corner && !o.overlayVisible()) { o.toggleOverlay(); }
-      }, HOLD_MS);
+      holdTimer = root.setTimeout(function () { onHold(corner, interrupted); }, HOLD_MS);
     }
 
     function onMove(ev) {
@@ -88,6 +158,9 @@
         g.mode = 'scroll';
       }
       if (ev.cancelable !== false) { ev.preventDefault(); }
+      var now = Date.now();
+      g.moves.push({ t: now, dx: t.clientX - g.x, dy: t.clientY - g.y });
+      while (now - g.moves[0].t >= VELOCITY_WINDOW_MS) { g.moves.shift(); }
       g.dx += t.clientX - g.x; g.dy += t.clientY - g.y;
       g.x = t.clientX; g.y = t.clientY;
       if (flushTimer === null) { flushTimer = root.setTimeout(function () { flushTimer = null; flush(); }, FLUSH_MS); }
@@ -100,8 +173,9 @@
       if (g.mode !== 'ignore' && ev.cancelable !== false) { ev.preventDefault(); } // no click, no double-tap zoom
       if (g.mode === 'wait') {
         if (o.overlayVisible()) { o.toggleOverlay(); }
-        else if (g.at && o.enabled()) { o.send({ kind: 'tap', x: g.at.x, y: g.at.y, dx: 0, dy: 0 }); }
+        else if (!g.interrupted && g.at && o.enabled()) { o.send({ kind: 'tap', x: g.at.x, y: g.at.y, dx: 0, dy: 0 }); }
       }
+      if (g.mode === 'scroll' && ev.touches.length === 0) { startCoast(g); }
       g = ev.touches.length > 0 ? { mode: 'ignore' } : null; // a finger left over from a pinch is not a gesture
     }
 

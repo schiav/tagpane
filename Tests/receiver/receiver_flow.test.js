@@ -594,7 +594,7 @@ test('touch: pinch and panning while zoomed stay with Safari; a zoomed tap still
   eq(w.inputs().length, 1);
 });
 
-test('touch: holding a corner opens the overlay, a tap then closes it without clicking; holding elsewhere does nothing', function () {
+test('touch: holding a corner opens the overlay, a tap then closes it without clicking; holding elsewhere never taps nor opens it', function () {
   var w = touchWorld(true);
   w.touch('start', [[1000, 20]]); w.advance(650);
   eq(w.els.overlay.hidden, false);
@@ -602,7 +602,39 @@ test('touch: holding a corner opens the overlay, a tap then closes it without cl
   w.touch('start', [[512, 374]]); w.touch('end', []);
   eq(w.els.overlay.hidden, true); eq(w.inputs().length, 0);
   w.touch('start', [[512, 374]]); w.advance(650); w.touch('end', []);
-  eq(w.els.overlay.hidden, true); eq(w.inputs().length, 0);
+  eq(w.els.overlay.hidden, true);
+  eq(w.inputs().map(function (m) { return m.kind; }), ['right-click']);
+});
+
+test('touch: the real wiring stops inertia on control off, Diagnostics, hidden page, dropped socket or panel', function () {
+  [function (w) { w.server({ type: 'input-state', enabled: false }); },
+    function (w) { w.els['ov-diag-btn'].click(); },
+    function (w) { window.document.hidden = true; w.docListeners.visibilitychange(); },
+    function (w) { w.sockets[w.sockets.length - 1].onclose(); },
+    function (w) { w.els.video.listeners.click(); }
+  ].forEach(function (stop, n) {
+    var w = touchWorld(true), socket = w.sockets[w.sockets.length - 1], i;
+    var sent = function () { return socket.sent.filter(function (m) { return m.type === 'input'; }).length; };
+    Date.now = function () { return w.now; };
+    w.touch('start', [[512, 100]]);
+    for (i = 1; i <= 6; i++) { w.advance(16); w.touch('move', [[512, 100 + i * 20]]); }
+    w.touch('end', []);
+    var released = sent();
+    w.advance(100);
+    ok(sent() > released, 'coasting ' + n);
+    var count = sent();
+    stop(w);
+    w.advance(3000);
+    eq(sent(), count, 'stopped ' + n);
+  });
+});
+
+test('touch: holding sends a right-click input message', function () {
+  var w = touchWorld(true);
+  w.touch('start', [[512, 374]]); w.advance(650); w.touch('end', []);
+  eq(w.inputs().length, 1);
+  var m = w.inputs()[0];
+  eq([m.sessionId, m.kind, m.x, m.y, m.dx, m.dy], [SID, 'right-click', 0.5, 0.5, 0, 0]);
 });
 
 test('touch: the Mac turning it off, or a dropped socket, restores the normal tap', function () {

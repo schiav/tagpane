@@ -72,6 +72,16 @@ final class InputProbe: @unchecked Sendable {
         #expect(probe.discards == 1)
     }
 
+    @Test func aRightClickReachesTheHook() throws {
+        let (c, conn, _, probe) = try streaming(enabled: true)
+        c.onText(input("right-click", x: "0.25", y: "0.75"), from: conn)
+        #expect(probe.got == [.rightClick(x: 0.25, y: 0.75)] && conn.closed == nil)
+    }
+
+    @Test func aRightClickWithSidewaysDeltaIsBadMessage() {
+        #expect(failure(SignalProtocol.parse(input("right-click", dx: "1"))) == .badMessage)
+    }
+
     @Test func turningOnDuringTheStreamTakesEffectAtOnce() throws {
         let (c, conn, _, probe) = try streaming(enabled: false)
         #expect(c.setTouchControl(deviceId: try deviceId(c), allowed: true))
@@ -149,7 +159,8 @@ final class InputProbe: @unchecked Sendable {
         #expect(probe.got.isEmpty && stranger.closed != nil)
     }
 
-    @Test(arguments: [("tap", "1.01", "0"), ("tap", "-0.1", "0"), ("tap", "0.5", "3"), ("scroll", "0.5", "2001"), ("drag", "0.5", "0")])
+    @Test(arguments: [("tap", "1.01", "0"), ("tap", "-0.1", "0"), ("tap", "0.5", "3"), ("scroll", "0.5", "2001"), ("drag", "0.5", "0"),
+        ("right-click", "1.01", "0"), ("right-click", "0.5", "3")])
     func outOfRangeOrUnknownIsBadMessage(kind: String, x: String, dy: String) {
         #expect(failure(SignalProtocol.parse(input(kind, x: x, dy: dy))) == .badMessage)
     }
