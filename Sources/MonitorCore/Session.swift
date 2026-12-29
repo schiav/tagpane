@@ -128,6 +128,8 @@ public final class SessionController: Sendable {
         var stopped: [String] = []
         var limiter = MessageRateLimiter()
         var inputLimiter = MessageRateLimiter(limit: RemoteInput.ratePerSecond)
+        /// Gestures accepted in this session (only the count is ever logged).
+        var gestures = 0
         var closing = false
         var gone = false
     }
@@ -149,8 +151,6 @@ public final class SessionController: Sendable {
         var pinPublished = false
         /// A `resume` from the device that owns the active session, waiting for the old one to stop.
         var parkedResume: ParkedResume?
-        /// SPIKE: touch control, off at every launch.
-        var inputEnabled = false
     }
 
     fileprivate struct ParkedResume: Sendable {
@@ -176,6 +176,8 @@ public final class SessionController: Sendable {
     private let readyHook: @Sendable (String) -> Void
     private let answerHook: @Sendable (String, NegotiatedH264, String) -> Void
     private let inputHook: @Sendable (RemoteInput) -> Void
+    private let inputAvailableProbe: @Sendable () -> Bool
+    private let inputDiscardHook: @Sendable () -> Void
     private let logSink: @Sendable (SessionLogEvent) -> Void
     private let onChange: @Sendable (SessionPublicState) -> Void
     private let deviceDelivery: DeviceSnapshotDelivery
@@ -193,7 +195,12 @@ public final class SessionController: Sendable {
         fallbackProfileLevelID: String? = nil,
         onReceiverReady: @escaping @Sendable (_ sessionID: String) -> Void = { _ in },
         onAnswer: @escaping @Sendable (_ sessionID: String, _ negotiated: NegotiatedH264, _ sdp: String) -> Void = { _, _, _ in },
+        /// `onInput` and `onInputDiscarded` run under the state lock, so a revocation can never be overtaken by an
+        /// earlier gesture: they must only enqueue and never call back into the controller.
         onInput: @escaping @Sendable (RemoteInput) -> Void = { _ in },
+        /// Silent check (never prompts) that the system will accept injected events.
+        inputAvailable: @escaping @Sendable () -> Bool = { true },
+        onInputDiscarded: @escaping @Sendable () -> Void = {},
         log: @escaping @Sendable (SessionLogEvent) -> Void = { _ in },
         onChange: @escaping @Sendable (SessionPublicState) -> Void = { _ in },
         onDevicesChanged: @escaping @Sendable (DeviceRegistry) -> Void = { _ in }
@@ -207,6 +214,8 @@ public final class SessionController: Sendable {
         self.readyHook = onReceiverReady
         self.answerHook = onAnswer
         self.inputHook = onInput
+        self.inputAvailableProbe = inputAvailable
+        self.inputDiscardHook = onInputDiscarded
         self.logSink = log
         self.onChange = onChange
         self.deviceDelivery = DeviceSnapshotDelivery(hook: onDevicesChanged)
@@ -341,19 +350,27 @@ public final class SessionController: Sendable {
         }
     }
 
-    /// SPIKE: lets the connected iPad click and scroll on its own display.
-    public func setInputEnabled(_ on: Bool) {
+    /// Lets one remembered device click and scroll on its own display. Local user action only: no network or
+    /// protocol path may call this. `false` when the id is unknown.
+    @discardableResult
+    public func setTouchControl(deviceId: String, allowed: Bool) -> Bool {
         run { s, fx, _ in
-            guard s.inputEnabled != on else { return }
-            s.inputEnabled = on
-            fx.log(.info, "input-control", s.phase, details: ["enabled": "\(on)"])
-            if s.phase == .streaming, let aid = s.activeID, let conn = s.entries[aid]?.conn {
-                fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: on)) }
+            let was = s.devices.allowsTouch(deviceId: deviceId)
+            guard s.devices.setTouchControl(deviceId: deviceId, allowed: allowed) else { return false }
+            guard was != allowed else { return true }
+            fx.persistDevices(s.devices, self)
+            fx.log(.info, "input-control", s.phase,
+                details: ["deviceId": String(deviceId.prefix(8)), "enabled": "\(allowed)"])
+            fx.changed = true
+            guard let aid = s.activeID, let entry = s.entries[aid], entry.deviceId == deviceId else { return true }
+            if !allowed { self.inputDiscardHook() }
+            if s.phase == .streaming {
+                let conn = entry.conn
+                fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: allowed)) }
             }
+            return true
         }
     }
-
-    public var inputEnabled: Bool { lock.withLockUnchecked { $0.inputEnabled } }
 
     /// Remembered devices (no secrets: only hashes are stored).
     public func deviceList() -> [DeviceRecord] {
@@ -417,6 +434,8 @@ public final class SessionController: Sendable {
     fileprivate func nextDeviceSnapshotVersion() -> Int { snapshotCounter.withLock { $0 += 1; return $0 } }
     fileprivate var onReady: @Sendable (String) -> Void { readyHook }
     fileprivate var onInput: @Sendable (RemoteInput) -> Void { inputHook }
+    fileprivate var inputAvailable: @Sendable () -> Bool { inputAvailableProbe }
+    fileprivate var onInputDiscarded: @Sendable () -> Void { inputDiscardHook }
     fileprivate var onAnswered: @Sendable (String, NegotiatedH264, String) -> Void { answerHook }
 
     // MARK: Mensagens
@@ -595,9 +614,12 @@ extension SessionController.State {
                     negotiationDeadline = nil
                     setPhase(.streaming, &fx)
                     fx.changed = true
-                    if inputEnabled {
-                        let conn = entry.conn
-                        fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: true)) }
+                    if let deviceId = entry.deviceId, devices.allowsTouch(deviceId: deviceId) {
+                        let conn = entry.conn, available = c.inputAvailable
+                        // Without Accessibility the events would vanish silently: do not offer touch at all.
+                        fx.actions.append {
+                            if available() { conn.send(text: SignalOutbound.inputState(enabled: true)) }
+                        }
                     }
                 }
             case .stats(_, let sample):
@@ -610,20 +632,18 @@ extension SessionController.State {
         }
     }
 
-    /// SPIKE: own rate limit. Anything not allowed is dropped, not an error: gestures already in flight when the
-    /// user turns the control off are legitimate.
+    /// Own rate limit. Anything not allowed is dropped, not an error: gestures already in flight when the user
+    /// turns the control off are legitimate.
     mutating func handleInput(
         _ id: String, sessionID: String, _ input: RemoteInput, _ t: Int, _ fx: inout Controller.Effects, _ c: Controller
     ) {
-        guard inputEnabled, phase == .streaming, activeID == id,
+        guard phase == .streaming, activeID == id,
+            let deviceId = entries[id]?.deviceId, devices.allowsTouch(deviceId: deviceId),
             case .success = pairing.validateSession(socketID: id, sessionID: sessionID),
             entries[id]?.inputLimiter.allow(now: t) == true
         else { return }
-        if case .tap(let x, let y) = input {
-            fx.log(.info, "input-tap", phase, details: ["x": String(format: "%.4f", x), "y": String(format: "%.4f", y)])
-        }
-        let hook = c.onInput
-        fx.actions.append { hook(input) }
+        entries[id]?.gestures += 1
+        c.onInput(input)   // under the lock on purpose, see `init`
     }
 
     /// `resume` as first message: remembered device, no approval. Failures share the PIN limiter.
@@ -797,13 +817,16 @@ extension SessionController.State {
             }
         }
         pairing.endSession(sessionID)
+        // Gestures still queued belong to the session that is ending.
+        if activeEntryID != nil { c.onInputDiscarded() }
+        let gestures = activeEntryID.flatMap { entries[$0]?.gestures } ?? 0
         if let aid = activeEntryID, !socketGone { closeNormally(aid, &fx) }
         negotiationDeadline = nil
         setPhase(.stopping, &fx)
         stopDeadline = t + c.stopWait
         lastError = reason == .userStop ? nil : SessionErrorInfo(code: reason, message: SignalOutbound.publicMessage(reason))
         fx.log(reason == .userStop ? .info : .warn, "stop", phase, code: reason,
-               details: ["fromReceiver": "\(fromReceiver)", "socketGone": "\(socketGone)"])
+               details: ["fromReceiver": "\(fromReceiver)", "socketGone": "\(socketGone)", "gestures": "\(gestures)"])
         activeID = nil
         fx.changed = true
     }

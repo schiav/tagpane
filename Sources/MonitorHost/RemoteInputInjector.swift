@@ -2,6 +2,7 @@ import ApplicationServices
 import Foundation
 import MonitorCore
 import MonitorMedia
+import os
 
 /// One pointer event in global top-left coordinates.
 public enum PointerEvent: Equatable, Sendable {
@@ -17,6 +18,9 @@ public final class RemoteInputInjector: @unchecked Sendable {
     private let displayBounds: @Sendable () -> DisplayRect?
     private let clock: @Sendable () -> TimeInterval
     private let post: @Sendable (PointerEvent) -> Void
+    private let allows: @Sendable (Double, Double) -> Bool
+    /// Bumped by `discardPending`; a gesture queued under an older value is dropped.
+    private let generation = OSAllocatedUnfairLock(initialState: 0)
     // Only touched on `queue`.
     private var lastTap: (x: Double, y: Double, at: TimeInterval, count: Int)?
     private var lastScroll: (x: Double, y: Double, at: TimeInterval)?
@@ -29,12 +33,26 @@ public final class RemoteInputInjector: @unchecked Sendable {
     public init(
         displayBounds: @escaping @Sendable () -> DisplayRect? = RemoteInputInjector.iPadDisplayBounds,
         clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-        post: @escaping @Sendable (PointerEvent) -> Void = RemoteInputInjector.postToSystem
+        post: @escaping @Sendable (PointerEvent) -> Void = RemoteInputInjector.postToSystem,
+        /// Whether a gesture may act on this global point; no default, so the app cannot forget the guard.
+        allows: @escaping @Sendable (Double, Double) -> Bool
     ) {
-        self.displayBounds = displayBounds; self.clock = clock; self.post = post
+        self.displayBounds = displayBounds; self.clock = clock; self.post = post; self.allows = allows
     }
 
-    public func handle(_ input: RemoteInput) { queue.async { self.process(input) } }
+    public func handle(_ input: RemoteInput) {
+        let queued = generation.withLock { $0 }
+        queue.async {
+            guard queued == self.generation.withLock({ $0 }) else { return }
+            self.process(input)
+        }
+    }
+
+    /// Drops every gesture not yet processed (touch control turned off, session over).
+    public func discardPending() { generation.withLock { $0 += 1 } }
+
+    /// Stalls the queue until `gate` is signalled (tests).
+    func holdQueue(until gate: DispatchSemaphore) { queue.async { gate.wait() } }
 
     /// Waits for the queued gestures (tests).
     func drain() { queue.sync {} }
@@ -51,12 +69,14 @@ public final class RemoteInputInjector: @unchecked Sendable {
                 count = l.count + 1
                 p = (l.x, l.y)   // a finger never lands twice on the same pixel; a double click must
             }
+            guard allows(p.x, p.y) else { lastTap = nil; return }
             lastTap = (p.x, p.y, now, count)
             lastScroll = nil
             post(.move(x: p.x, y: p.y))
             post(.click(x: p.x, y: p.y, count: count))
         case .scroll(let fx, let fy, let dx, let dy):
             let p = RemoteInput.point(x: fx, y: fy, in: display)
+            guard allows(p.x, p.y) else { lastScroll = nil; return }
             let continues = lastScroll.map { $0.x == p.x && $0.y == p.y && now - $0.at <= Self.scrollGap } ?? false
             if !continues {
                 remainder = (0, 0)

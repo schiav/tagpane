@@ -85,6 +85,8 @@ private final class FakeClock: @unchecked Sendable {
 }
 private final class NoticeCounter: @unchecked Sendable { var count = 0; var lastPhase: SessionPhase? }
 
+private final class FakeInputTrust: @unchecked Sendable { var trusted = true; var requests = 0 }
+
 /// Captures the `onFailure` callback the host hands to the engine factory.
 private final class FailureHook: @unchecked Sendable {
     private let lock = NSLock()
@@ -113,12 +115,13 @@ private struct Harness {
     let activity = FakeActivity()
     let clock = FakeClock()
     let notices = NoticeCounter()
+    let accessibility = FakeInputTrust()
 
     init(
         holdStart: Bool = false, dir existing: URL? = nil, windowsOnTarget: Bool? = true,
         probe: (@Sendable () -> Bool?)? = nil
     ) {
-        let clock = self.clock, notices = self.notices
+        let clock = self.clock, notices = self.notices, accessibility = self.accessibility
         let engine = FakeEngine(holdStart: holdStart)
         let failure = self.failure, stats = self.stats
         dir = existing ?? FileManager.default.temporaryDirectory.appendingPathComponent("host-test-\(UUID().uuidString)")
@@ -135,6 +138,7 @@ private struct Harness {
             displayActivity: activity,
             clock: { clock.now }, windowsOnTarget: { probe?() ?? windowsOnTarget },
             onDisconnectNotice: { notices.count += 1 },
+            isInputTrusted: { accessibility.trusted }, requestInputAccess: { accessibility.requests += 1 },
             onUpdate: { _, state in notices.lastPhase = state.phase })
         self.engine = engine
     }
@@ -194,6 +198,42 @@ private func eventually(_ what: String = "", _ condition: () async -> Bool) asyn
         h.host.session.onText(
             #"{"v":1,"type":"resume","deviceId":"\#(deviceId)","token":"\#(token)","capabilities":\#(Self.caps)}"#, from: c)
         return c
+    }
+
+    private func inputStates(_ c: FakeConnection) -> [Bool] {
+        c.messages(ofType: "input-state").compactMap { $0["enabled"] as? Bool }
+    }
+
+    @Test func turningTouchOnWithoutAccessibilityAsksAndStaysOff() throws {
+        let h = Harness()
+        h.accessibility.trusted = false
+        _ = try h.pairAndApprove(remember: true)
+        let id = try #require(h.host.session.deviceList().first).deviceId
+        #expect(h.accessibility.requests == 0)
+        #expect(h.host.setTouchControl(deviceId: id, allowed: true) == .needsAccessibility)
+        #expect(h.accessibility.requests == 1)
+        #expect(h.host.session.deviceList().first?.allowsTouch == false)
+    }
+
+    @Test func theTouchChoiceSurvivesARestartAndAsksNothingByItself() async throws {
+        let dir = newDir()
+        let first = Harness(dir: dir)
+        _ = try first.pairAndApprove(remember: true)
+        let id = try #require(first.host.session.deviceList().first).deviceId
+        let token = try #require(first.conn.messages(ofType: "credential").first?["token"] as? String)
+        #expect(first.host.setTouchControl(deviceId: id, allowed: true) == .applied)
+
+        let second = Harness(dir: dir)
+        #expect(second.host.session.deviceList().first?.allowsTouch == true)
+        second.accessibility.trusted = false
+        let c = try resume(on: second, deviceId: id, token: token)
+        let sid = try #require(c.messages(ofType: "paired").first?["sessionId"] as? String)
+        second.host.session.onText(#"{"v":1,"type":"receiver-ready","sessionId":"\#(sid)"}"#, from: c)
+        #expect(await eventually { !c.messages(ofType: "offer").isEmpty })
+        second.host.session.onText(#"{"v":1,"type":"answer","sessionId":"\#(sid)","sdp":\#(jsonString(answerSDP))}"#, from: c)
+        second.host.session.onText(#"{"v":1,"type":"playing","sessionId":"\#(sid)","width":1024,"height":768}"#, from: c)
+        #expect(second.phase == .streaming)
+        #expect(inputStates(c).isEmpty && second.accessibility.requests == 0)
     }
 
     /// P53b: the real host feeds `DisconnectNotice`: a drop of 30 s without reconnecting posts one notice.

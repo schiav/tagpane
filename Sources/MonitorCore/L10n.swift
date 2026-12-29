@@ -26,7 +26,7 @@ public enum AppLanguage: Equatable, Sendable, CaseIterable {
 public enum L10nKey: String, CaseIterable, Sendable {
     // Menu
     case menuBringWindows, menuApprove, menuReject, menuPairNew, menuDevices, menuLoginStart, menuLoginApprove
-    case menuPreferences, menuFirstSteps, menuStop, menuQuit, menuForget
+    case menuPreferences, menuFirstSteps, menuStop, menuQuit, menuForget, menuTouchControl, touchAccessibilityMessage
     case serverStarting, serverRunning
     case sessionPairRequest, sessionStreamingFps, sessionStreaming, sessionPairedWaiting, sessionLastError
     case sessionWaiting, sessionStopping, sessionPreparing, sessionStopped, sessionActive
@@ -143,6 +143,8 @@ public struct Strings: Equatable, Sendable {
         .menuStop: e("Stop", "Parar"),
         .menuQuit: e("Quit", "Sair"),
         .menuForget: e("Forget…", "Esquecer…"),
+        .menuTouchControl: e("Allow touch control", "Permitir controle por toque"),
+        .touchAccessibilityMessage: e("To let the iPad click and scroll, Tagpane needs the Accessibility permission. Turn it on in System Settings › Privacy & Security › Accessibility and allow touch control again.", "Para o iPad clicar e rolar, o Tagpane precisa da permissão de Acessibilidade. Ative em Ajustes do Sistema › Privacidade e Segurança › Acessibilidade e permita o controle por toque de novo."),
         .serverStarting: e("Starting the server…", "Iniciando o servidor…"),
         .serverRunning: e("Server: https://{0}:{1}", "Servidor: https://{0}:{1}"),
         .sessionPairRequest: e("Pairing request from {0}{1}", "Pedido de pareamento de {0}{1}"),

@@ -31,6 +31,11 @@ public struct DeviceRecord: Sendable, Equatable, Codable {
     public let createdAt: Int
     public var lastSeenAt: Int
     public var lastIP: String
+    /// Touch control choice. Optional so that `devices.json` written without the field still decodes (a required
+    /// field would get the file moved aside and the pairing lost); absent means off.
+    public var touchControl: Bool?
+
+    public var allowsTouch: Bool { touchControl ?? false }
 }
 
 public enum DeviceRegistryError: Error, Sendable, Equatable {
@@ -158,6 +163,18 @@ public struct DeviceRegistry: Sendable, Codable {
         records[i].lastSeenAt = now()
         records[i].lastIP = ip
         return true
+    }
+
+    /// Local user choice for one device. `false` when the id is unknown.
+    @discardableResult
+    public mutating func setTouchControl(deviceId: String, allowed: Bool) -> Bool {
+        guard let i = records.firstIndex(where: { $0.deviceId == deviceId }) else { return false }
+        records[i].touchControl = allowed ? true : nil
+        return true
+    }
+
+    public func allowsTouch(deviceId: String) -> Bool {
+        records.first { $0.deviceId == deviceId }?.allowsTouch ?? false
     }
 
     // MARK: Helpers

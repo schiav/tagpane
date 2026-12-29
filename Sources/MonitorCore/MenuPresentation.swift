@@ -52,6 +52,8 @@ public struct DeviceMenuItem: Equatable, Sendable {
     public let connected: Bool
     /// "Connected now" for the connected device, nil otherwise (the green dot comes from the UI, not from the text).
     public let connectedLine: String?
+    /// The saved touch control choice (check mark).
+    public let touchAllowed: Bool
 
     public static func connectedMark(_ strings: Strings = .current) -> String { strings(.connectedNow) }
 
@@ -59,7 +61,7 @@ public struct DeviceMenuItem: Equatable, Sendable {
         DeviceMenuItem(
             deviceId: r.deviceId, title: strings.deviceName(r.label),
             lastAccessLine: strings(.lastSeen, elapsedText(lastSeenAtMs: r.lastSeenAt, now: now, strings: strings)),
-            connected: connected, connectedLine: connected ? connectedMark(strings) : nil)
+            connected: connected, connectedLine: connected ? connectedMark(strings) : nil, touchAllowed: r.allowsTouch)
     }
 
     /// "just now" / "5 min ago" / "3 h ago" / "yesterday" / "2 days ago", shared with the Preferences list.
@@ -150,6 +152,7 @@ public struct MenuPresentation: Equatable, Sendable {
     public let devices: [DeviceMenuItem]
     public let devicesEmptyLine: String?
     public let forgetLabel: String
+    public let touchControlLabel: String
     public let canStopSession: Bool
     /// Monitor warning line ("não encontrado" / "Resolução do monitor: W × H"); nil when the monitor is fine.
     public let monitorLine: String?
@@ -242,6 +245,7 @@ public struct MenuPresentation: Equatable, Sendable {
                 DeviceMenuItem.make($0, now: now, connected: session.activeDeviceId == $0.deviceId, strings: strings)
             },
             devicesEmptyLine: devices.isEmpty ? strings(.devicesEmpty) : nil, forgetLabel: strings(.menuForget),
+            touchControlLabel: strings(.menuTouchControl),
             canStopSession: live && session.paired,
             monitorLine: monitor.menuLine(strings), canShowMonitorHelp: monitor == .missing,
             fixableDisplayID: fixID, glyph: glyph, canBringWindows: monitor == .ready)

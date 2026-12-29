@@ -9,10 +9,35 @@ import Testing
         var events: [PointerEvent] = []
         var now = 0.0
         var display: DisplayRect? = DisplayRect(x: 1920, y: 0, width: 1024, height: 768)
+        var blocked = false
     }
     private func make() -> (RemoteInputInjector, Box) {
         let b = Box()
-        return (RemoteInputInjector(displayBounds: { b.display }, clock: { b.now }, post: { b.events.append($0) }), b)
+        let injector = RemoteInputInjector(
+            displayBounds: { b.display }, clock: { b.now }, post: { b.events.append($0) }, allows: { _, _ in !b.blocked })
+        return (injector, b)
+    }
+
+    @Test func discardDropsWhatIsStillQueued() {
+        let (i, b) = make()
+        let gate = DispatchSemaphore(value: 0)
+        i.holdQueue(until: gate)
+        i.handle(.tap(x: 0.5, y: 0.5))
+        i.discardPending()
+        gate.signal()
+        i.drain()
+        #expect(b.events.isEmpty)
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(b.events.count == 2)
+    }
+
+    @Test func aGestureOnTagpaneItselfPostsNothing() {
+        let (i, b) = make()
+        b.blocked = true
+        i.handle(.tap(x: 0.5, y: 0.5))
+        i.handle(.scroll(x: 0.5, y: 0.5, dx: 0, dy: 10))
+        i.drain()
+        #expect(b.events.isEmpty)
     }
 
     @Test func tapMovesAndClicksOnTheIPadDisplay() {

@@ -26,9 +26,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let bringWindowsItem = NSMenuItem(title: AppDelegate.tr(.menuBringWindows), action: #selector(bringWindows), keyEquivalent: "")
     private let windowMover = WindowMover(gateway: SystemAccessibilityGateway(), logFile: AppDelegate.paths.appLog)
     private let disconnectNotifier = DisconnectNotifier()
-    // SPIKE: touch control from the iPad; off at every launch.
-    private let touchItem = NSMenuItem(title: "Controle por toque (teste)", action: #selector(toggleTouchControl), keyEquivalent: "")
-    private let inputInjector = RemoteInputInjector()
+    // Touch control from the iPad; the guard keeps it away from Tagpane's own menu, alerts and windows.
+    private let ownUI: OwnUIGuard
+    private let inputInjector: RemoteInputInjector
+    override init() {
+        let ownUI = OwnUIGuard()
+        self.ownUI = ownUI
+        inputInjector = RemoteInputInjector(allows: { ownUI.allows(x: $0, y: $1) })
+        super.init()
+    }
     private var monitorStatus: MonitorStatus = .ready
     private var monitorCheckedAt = Date.distantPast
     private lazy var monitorIdentity = MonitorIdentityStore(file: Self.paths.monitorFile)
@@ -74,8 +80,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bringWindowsItem.target = self
         bringWindowsItem.isEnabled = false
         menu.addItem(bringWindowsItem)
-        touchItem.target = self
-        menu.addItem(touchItem)
         menu.addItem(.separator())
         for action in [approveItem, rejectItem, pairItem, stopItem] {
             action.target = self
@@ -107,7 +111,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // P53b: after 30 s without the iPad, offer to bring the windows back (only if some are on its display).
             windowsOnTarget: { [weak self] in await self?.windowsOnIPadDisplay() ?? nil },
             onDisconnectNotice: { [weak self] in self?.disconnectNotifier.post() },
-            onInput: { [inputInjector] in inputInjector.handle($0) }
+            onInput: { [inputInjector] in inputInjector.handle($0) },
+            onInputDiscarded: { [inputInjector] in inputInjector.discardPending() },
+            isInputTrusted: { [windowMover] in windowMover.isTrusted },
+            requestInputAccess: { [windowMover] in _ = windowMover.requestAccess() }
         ) { [weak self] status, state in
             self?.refresh(status: status, state: state)
         }
@@ -161,11 +168,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// RC-I1: ao abrir o menu, avança o relógio e reaplica o estado (um PIN vencido não pode aparecer).
     func menuWillOpen(_ menu: NSMenu) {
+        ownUI.setMenuOpen(true)
         guard let host else { return }
         host.session.tick()
         systemState.invalidate()
         monitorCheckedAt = .distantPast
         refresh()
+    }
+
+    func menuDidClose(_ menu: NSMenu) { ownUI.setMenuOpen(false) }
+
+    /// Every alert goes through here: touch gestures are refused while it is open.
+    @discardableResult
+    private func runAlert(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        ownUI.alertWillOpen()
+        defer { ownUI.alertDidClose() }
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal()
     }
 
     /// P44/F-GP3: tag icon per state, template (the system tints it), with an accessibility description.
@@ -250,8 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.informativeText = Self.tr(.exportCAFailedMessage, error)
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
-            NSApp.activate(ignoringOtherApps: true)
-            alert.runModal()
+            runAlert(alert)
         }
     }
 
@@ -321,8 +339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.messageText = Self.tr(.monitorMissing)
         alert.informativeText = MonitorStatus.helpMessage(Self.tr)
         alert.addButton(withTitle: "OK")
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        runAlert(alert)
     }
     @objc private func fixMonitorResolution() {
         guard let id = lastApplied?.fixableDisplayID else { return }
@@ -340,8 +357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.informativeText = error.message(Self.tr)
             alert.alertStyle = .warning
             alert.addButton(withTitle: "OK")
-            NSApp.activate(ignoringOtherApps: true)
-            alert.runModal()
+            runAlert(alert)
         }
         // The CG change settles a moment later: a second refresh follows (R-M5 I3).
         if let monitorRefresh { monitorRefresh.monitorFixApplied() } else { monitorCheckedAt = .distantPast; refresh() }
@@ -379,26 +395,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.messageText = text.title
         alert.informativeText = text.message
         alert.addButton(withTitle: "OK")
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        runAlert(alert)
     }
 
-    /// SPIKE: without Accessibility it only asks for it and stays off (no polling, ADR 0009).
-    @objc private func toggleTouchControl() {
-        guard let host else { return }
-        let on = !host.session.inputEnabled
-        if on, !windowMover.isTrusted {
-            windowMover.requestAccess()
+    /// Devices > (device) > Allow touch control.
+    @objc private func toggleTouchControl(_ sender: NSMenuItem) {
+        guard let host, let id = sender.representedObject as? String else { return }
+        if host.setTouchControl(deviceId: id, allowed: sender.state != .on) == .needsAccessibility {
             let alert = NSAlert()
-            alert.messageText = "Falta a permissão de Acessibilidade"
-            alert.informativeText = "Autorize o Tagpane em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade e ligue o controle por toque de novo."
+            alert.messageText = Self.tr(.accessibilityTitle)
+            alert.informativeText = Self.tr(.touchAccessibilityMessage)
             alert.addButton(withTitle: "OK")
-            NSApp.activate(ignoringOtherApps: true)
-            alert.runModal()
-            return
+            runAlert(alert)
         }
-        host.session.setInputEnabled(on)
-        touchItem.state = on ? .on : .off
+        refresh()
     }
 
     @objc private func approve() { _ = host?.session.approve() }
@@ -413,8 +423,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert.alertStyle = .warning
             alert.addButton(withTitle: text.confirmButton)
             alert.addButton(withTitle: text.cancelButton)
-            NSApp.activate(ignoringOtherApps: true)
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            guard runAlert(alert) == .alertFirstButtonReturn else { return }
             // Like "Parar" (the server keeps running); the code appears once the session reached `sourceReady`.
             pairAfterStop = true
             host.userEndedSession()
@@ -463,6 +472,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let last = NSMenuItem(title: device.lastAccessLine, action: nil, keyEquivalent: "")
             last.isEnabled = false
             detail.addItem(last)
+            let touch = NSMenuItem(title: m.touchControlLabel, action: #selector(toggleTouchControl(_:)), keyEquivalent: "")
+            touch.target = self
+            touch.representedObject = device.deviceId
+            touch.state = device.touchAllowed ? .on : .off
+            detail.addItem(touch)
             let forget = NSMenuItem(title: m.forgetLabel, action: #selector(forgetDevice(_:)), keyEquivalent: "")
             forget.target = self
             forget.representedObject = device.deviceId
@@ -487,8 +501,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.alertStyle = .warning
         alert.addButton(withTitle: text.confirmButton)
         alert.addButton(withTitle: text.cancelButton)
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard runAlert(alert) == .alertFirstButtonReturn else { return }
         host.userEndedSession()
         _ = host.session.revokeDevice(deviceId: id)
         refresh()

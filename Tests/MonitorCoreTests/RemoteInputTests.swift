@@ -3,33 +3,53 @@ import Testing
 @testable import MonitorCore
 
 // SPIKE: touch control.
-final class InputProbe: @unchecked Sendable { var got: [RemoteInput] = [] }
+final class InputProbe: @unchecked Sendable {
+    var got: [RemoteInput] = []
+    var discards = 0
+    var available = true
+    var logs: [SessionLogEvent] = []
+}
 
 @Suite struct RemoteInputTests {
     private func input(_ kind: String, x: String = "0.5", y: String = "0.5", dx: String = "0", dy: String = "0", sid: String = MediaFixture.sid) -> String {
         msg("input", #""sessionId":"\#(sid)","kind":"\#(kind)","x":\#(x),"y":\#(y),"dx":\#(dx),"dy":\#(dy)"#)
     }
 
-    /// Streaming session with an input probe.
-    private func streaming(enabled: Bool) throws -> (SessionController, FakeConnection, Clock, InputProbe) {
-        let clock = Clock(), probe = InputProbe(), conn = FakeConnection("a"), sid = MediaFixture.sid
-        let c = SessionController(
-            pairing: Pairing(now: { clock.ms }, randomPIN: { 123_456 }, randomSessionID: { sid }), now: { clock.ms },
-            onInput: { probe.got.append($0) })
-        _ = c.sourceReady(SessionFixture.source)
-        conn.onClose = { [c, conn] in c.onClose(conn) }
-        c.onOpen(conn)
-        c.onText(pairRequest(pin: "\"123456\""), from: conn)
-        try c.approve().get()
-        c.setInputEnabled(enabled)
+    private func controller(_ probe: InputProbe, clock: Clock, devices: DeviceRegistry = DeviceRegistry()) -> SessionController {
+        SessionController(
+            pairing: Pairing(now: { clock.ms }, randomPIN: { 123_456 }, randomSessionID: { MediaFixture.sid }),
+            devices: devices, now: { clock.ms },
+            onInput: { probe.got.append($0) }, inputAvailable: { probe.available },
+            onInputDiscarded: { probe.discards += 1 }, log: { probe.logs.append($0) })
+    }
+
+    private func play(_ c: SessionController, _ conn: FakeConnection) throws {
+        let sid = MediaFixture.sid
         c.onText(msg("receiver-ready", #""sessionId":"\#(sid)""#), from: conn)
         try c.sendOffer(sessionID: sid, sdp: SDPFixture.offer()).get()
         c.onText(msg("answer", #""sessionId":"\#(sid)","sdp":\#(jsonString(SDPFixture.answer([SDPFixture.cb])))"#), from: conn)
         c.onText(msg("playing", #""sessionId":"\#(sid)","width":1024,"height":768"#), from: conn)
         #expect(c.publicState().phase == .streaming)
+    }
+
+    /// Streaming session of a freshly remembered device (or, with `remember: false`, of no device at all).
+    private func streaming(
+        enabled: Bool, remember: Bool = true, available: Bool = true
+    ) throws -> (SessionController, FakeConnection, Clock, InputProbe) {
+        let clock = Clock(), probe = InputProbe(), conn = FakeConnection("a")
+        probe.available = available
+        let c = controller(probe, clock: clock)
+        _ = c.sourceReady(SessionFixture.source)
+        conn.onClose = { [c, conn] in c.onClose(conn) }
+        c.onOpen(conn)
+        c.onText(msg("pair-request", #""pin":"123456","capabilities":\#(caps()),"remember":\#(remember)"#), from: conn)
+        try c.approve().get()
+        if enabled, let id = c.deviceList().first?.deviceId { #expect(c.setTouchControl(deviceId: id, allowed: true)) }
+        try play(c, conn)
         clock.advance(2_000)
         return (c, conn, clock, probe)
     }
+    private func deviceId(_ c: SessionController) throws -> String { try #require(c.deviceList().first).deviceId }
     private func states(_ conn: FakeConnection) -> [Bool] {
         conn.sent.filter { $0["type"] as? String == "input-state" }.compactMap { $0["enabled"] as? Bool }
     }
@@ -38,6 +58,7 @@ final class InputProbe: @unchecked Sendable { var got: [RemoteInput] = [] }
         let (c, conn, _, probe) = try streaming(enabled: false)
         c.onText(input("tap"), from: conn)
         #expect(probe.got.isEmpty && conn.closed == nil && states(conn).isEmpty)
+        #expect(c.deviceList().first?.allowsTouch == false)
     }
 
     @Test func enabledInputReachesTheHookAndTheReceiverIsToldEachChange() throws {
@@ -45,9 +66,67 @@ final class InputProbe: @unchecked Sendable { var got: [RemoteInput] = [] }
         c.onText(input("tap", x: "0.25", y: "1"), from: conn)
         c.onText(input("scroll", dy: "-12.5"), from: conn)
         #expect(probe.got == [.tap(x: 0.25, y: 1), .scroll(x: 0.5, y: 0.5, dx: 0, dy: -12.5)])
-        c.setInputEnabled(false)
+        #expect(c.setTouchControl(deviceId: try deviceId(c), allowed: false))
         c.onText(input("tap"), from: conn)
         #expect(probe.got.count == 2 && states(conn) == [true, false] && conn.closed == nil)
+        #expect(probe.discards == 1)
+    }
+
+    @Test func turningOnDuringTheStreamTakesEffectAtOnce() throws {
+        let (c, conn, _, probe) = try streaming(enabled: false)
+        #expect(c.setTouchControl(deviceId: try deviceId(c), allowed: true))
+        c.onText(input("tap"), from: conn)
+        #expect(states(conn) == [true] && probe.got.count == 1)
+    }
+
+    @Test func aSessionWithoutARememberedDeviceNeverControls() throws {
+        let (c, conn, _, probe) = try streaming(enabled: true, remember: false)
+        c.onText(input("tap"), from: conn)
+        #expect(probe.got.isEmpty && states(conn).isEmpty && conn.closed == nil)
+        #expect(!c.setTouchControl(deviceId: "unknown", allowed: true))
+    }
+
+    @Test func forgettingTheDeviceEndsThePermission() throws {
+        let (c, conn, _, probe) = try streaming(enabled: true)
+        let id = try deviceId(c)
+        #expect(c.revokeDevice(deviceId: id))
+        c.onText(input("tap"), from: conn)
+        #expect(probe.got.isEmpty && probe.discards >= 1 && !c.setTouchControl(deviceId: id, allowed: true))
+    }
+
+    @Test func withoutAccessibilityAtStreamStartTheReceiverIsNotTold() throws {
+        let (c, conn, _, _) = try streaming(enabled: true, available: false)
+        #expect(states(conn).isEmpty)
+        #expect(c.deviceList().first?.allowsTouch == true)
+    }
+
+    @Test func logsHaveNoCoordinatesAndCountTheSessionGestures() throws {
+        let (c, conn, _, probe) = try streaming(enabled: true)
+        let id = try deviceId(c)
+        c.onText(input("tap", x: "0.25", y: "0.75"), from: conn)
+        c.onText(input("scroll", dy: "3"), from: conn)
+        c.stopSession()
+        #expect(!probe.logs.contains { $0.event == "input-tap" || $0.details["x"] != nil || $0.details["y"] != nil })
+        #expect(probe.logs.last { $0.event == "stop" }?.details["gestures"] == "2")
+        #expect(probe.logs.first { $0.event == "input-control" }?.details == ["deviceId": String(id.prefix(8)), "enabled": "true"])
+        #expect(probe.discards == 1)
+    }
+
+    /// Permission belongs to the device: B connecting after A was allowed starts off, and A keeps its choice.
+    @Test func anotherDeviceDoesNotInheritThePermission() throws {
+        var registry = DeviceRegistry()
+        let a = try registry.issue(label: "A", ip: "192.168.1.2").get()
+        let b = try registry.issue(label: "B", ip: "192.168.1.3").get()
+        let probe = InputProbe(), conn = FakeConnection("b")
+        let c = controller(probe, clock: Clock(), devices: registry)
+        #expect(c.setTouchControl(deviceId: a.deviceId, allowed: true))
+        _ = c.sourceReady(SessionFixture.source)
+        c.onOpen(conn)
+        c.onText(msg("resume", #""deviceId":"\#(b.deviceId)","token":"\#(b.token.reveal())","capabilities":\#(caps())"#), from: conn)
+        try play(c, conn)
+        c.onText(input("tap"), from: conn)
+        #expect(probe.got.isEmpty && states(conn).isEmpty)
+        #expect(c.deviceList().map(\.allowsTouch) == [true, false])
     }
 
     @Test func aBurstIsCappedWithoutEndingTheSessionOrUsingTheSignalingBudget() throws {

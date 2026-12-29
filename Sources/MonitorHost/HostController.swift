@@ -87,6 +87,7 @@ public final class HostController {
     public let session: SessionController
     public private(set) var status: ServerStatus = .starting
     private var server: (any SignalServer)?
+    let inputAccessibility: InputAccessibility
     private let makeServer: ServerFactory
     private let pickDisplay: DisplayPicker
     private let settings: HostSettings
@@ -125,14 +126,18 @@ public final class HostController {
         settings: HostSettings,
         windowsOnTarget: @escaping @Sendable () async -> Bool? = { nil },
         onDisconnectNotice: @escaping @MainActor () -> Void = {},
-        onInput: @escaping @Sendable (RemoteInput) -> Void = { _ in },
+        onInput: @escaping @Sendable (RemoteInput) -> Void,
+        onInputDiscarded: @escaping @Sendable () -> Void,
+        isInputTrusted: @escaping @Sendable () -> Bool,
+        requestInputAccess: @escaping @Sendable () -> Void,
         onUpdate: @escaping @MainActor (ServerStatus, SessionPublicState) -> Void
     ) {
         self.init(
             settings: settings, makeServer: Self.makeNIOServer, makeEngine: Self.makeWebRTCEngine,
             pickDisplay: Self.pickDummyDisplay, discoverHost: { try LANDiscovery.discover() },
             displayActivity: SystemDisplayActivity(), windowsOnTarget: windowsOnTarget,
-            onDisconnectNotice: onDisconnectNotice, onInput: onInput, onUpdate: onUpdate)
+            onDisconnectNotice: onDisconnectNotice, onInput: onInput, onInputDiscarded: onInputDiscarded,
+            isInputTrusted: isInputTrusted, requestInputAccess: requestInputAccess, onUpdate: onUpdate)
     }
 
     /// `makeServer` and `makeEngine` let tests substitute doubles for the network and media layers.
@@ -149,8 +154,12 @@ public final class HostController {
         windowsOnTarget: @escaping @Sendable () async -> Bool? = { nil },
         onDisconnectNotice: @escaping @MainActor () -> Void = {},
         onInput: @escaping @Sendable (RemoteInput) -> Void = { _ in },
+        onInputDiscarded: @escaping @Sendable () -> Void = {},
+        isInputTrusted: @escaping @Sendable () -> Bool = { false },
+        requestInputAccess: @escaping @Sendable () -> Void = {},
         onUpdate: @escaping @MainActor (ServerStatus, SessionPublicState) -> Void
     ) {
+        self.inputAccessibility = InputAccessibility(isTrusted: isInputTrusted, request: requestInputAccess)
         self.settings = settings
         self.host = settings.host
         self.hostIssue = settings.hostIssue
@@ -197,6 +206,8 @@ public final class HostController {
             onReceiverReady: { id in Task { @MainActor in relay.host?.receiverReady(sessionID: id) } },
             onAnswer: { id, negotiated, sdp in Task { @MainActor in relay.host?.answerReceived(sessionID: id, sdp: sdp) } },
             onInput: onInput,
+            inputAvailable: isInputTrusted,
+            onInputDiscarded: onInputDiscarded,
             log: { event in
                 logQueue.async {
                     do { try StartupLog.append(line: event.jsonLine(), to: logFile) } catch {
