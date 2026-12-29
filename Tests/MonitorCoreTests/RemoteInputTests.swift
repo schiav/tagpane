@@ -165,6 +165,54 @@ final class InputProbe: @unchecked Sendable {
         #expect(failure(SignalProtocol.parse(input(kind, x: x, dy: dy))) == .badMessage)
     }
 
+    /// Bug Hunter: the input shortcut must not exempt a device without permission from the signaling limit
+    /// (1.1.2 closed any socket above 10 messages/s).
+    @Test func aDeviceWithoutPermissionCannotFloodPastTheSignalingLimit() throws {
+        let (c, conn, _, probe) = try streaming(enabled: false)
+        for _ in 0..<1_000 { c.onText(input("tap"), from: conn) }
+        #expect(probe.got.isEmpty)
+        #expect(conn.closed != nil)
+    }
+
+    @Test func gesturesInFlightAfterTurningOffNeverEndTheSession() throws {
+        let (c, conn, _, probe) = try streaming(enabled: true)
+        #expect(c.setTouchControl(deviceId: try deviceId(c), allowed: false))
+        for _ in 0..<200 { c.onText(input("scroll", dy: "1"), from: conn) }
+        #expect(probe.got.isEmpty && conn.closed == nil)
+    }
+
+    /// Nothing legitimate sends input before `playing`, permitted device or not.
+    @Test(arguments: [true, false])
+    func aNegotiatingSessionCannotFloodPastTheSignalingLimit(allowed: Bool) throws {
+        let clock = Clock(), probe = InputProbe(), conn = FakeConnection("a")
+        let c = controller(probe, clock: clock)
+        _ = c.sourceReady(SessionFixture.source)
+        conn.onClose = { [c, conn] in c.onClose(conn) }
+        c.onOpen(conn)
+        c.onText(msg("pair-request", #""pin":"123456","capabilities":\#(caps()),"remember":true"#), from: conn)
+        try c.approve().get()
+        if allowed { #expect(c.setTouchControl(deviceId: try deviceId(c), allowed: true)) }
+        for _ in 0..<50 { c.onText(input("tap"), from: conn) }
+        #expect(probe.got.isEmpty && conn.closed != nil)
+    }
+
+    @Test func removedAccessibilityIsReportedOnceAndNothingIsInjected() throws {
+        let (c, conn, _, probe) = try streaming(enabled: true)
+        probe.available = false
+        c.onText(input("tap"), from: conn)
+        c.onText(input("scroll", dy: "3"), from: conn)
+        #expect(probe.got.isEmpty && states(conn) == [true, false] && conn.closed == nil)
+        // Granting it again mid-session still needs the menu (or a reconnection).
+        probe.available = true
+        c.onText(input("tap"), from: conn)
+        #expect(probe.got.isEmpty && states(conn) == [true, false])
+        let id = try deviceId(c)
+        #expect(c.setTouchControl(deviceId: id, allowed: false))
+        #expect(c.setTouchControl(deviceId: id, allowed: true))
+        c.onText(input("tap"), from: conn)
+        #expect(probe.got == [.tap(x: 0.5, y: 0.5)])
+    }
+
     @Test func pointsStayInsideTheDisplay() {
         let d = DisplayRect(x: -1024, y: 100, width: 1024, height: 768)
         #expect(RemoteInput.point(x: 0, y: 0, in: d) == (-1024, 100))

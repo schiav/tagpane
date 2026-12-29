@@ -41,6 +41,11 @@
     return dx <= CORNER && dy <= CORNER;
   }
 
+  // What a pinched page actually shows; its corners are the ones the finger can reach.
+  function visibleBox() {
+    return { left: root.pageXOffset, top: root.pageYOffset, width: root.innerWidth, height: root.innerHeight };
+  }
+
   // Safari 12 has no visualViewport: innerWidth shrinks as the page is pinched.
   function pageZoom() {
     var d = root.document && root.document.documentElement;
@@ -74,14 +79,17 @@
 
     function stopHold() { if (holdTimer !== null) { root.clearTimeout(holdTimer); holdTimer = null; } }
 
+    function stopFlush() { if (flushTimer !== null) { root.clearTimeout(flushTimer); flushTimer = null; } }
+
     function flush() {
-      if (flushTimer !== null) { root.clearTimeout(flushTimer); flushTimer = null; }
-      if (!g || g.mode !== 'scroll' || (g.dx === 0 && g.dy === 0)) { return; }
+      stopFlush();
+      if (!g || g.mode !== 'scroll' || (g.dx === 0 && g.dy === 0) || panelOpen()) { return; }
       o.send({ kind: 'scroll', x: g.at.x, y: g.at.y, dx: g.dx / g.img.scale, dy: g.dy / g.img.scale });
       g.dx = 0; g.dy = 0;
     }
 
-    function ignore() { flush(); stopHold(); g = { mode: 'ignore' }; }
+    // A second finger means pinch: the scroll not sent yet was the start of it, so it is dropped.
+    function ignore() { stopFlush(); stopHold(); g = { mode: 'ignore' }; }
 
     function panelOpen() { return o.overlayVisible() || o.diagVisible(); }
 
@@ -142,7 +150,7 @@
       g = { mode: 'wait', x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY,
         at: fraction(img, t.clientX, t.clientY), img: img, zoom: zoom(), dx: 0, dy: 0,
         t0: Date.now(), moves: [], panel: panelOpen(), interrupted: interrupted };
-      var corner = inCorner(box, t.clientX, t.clientY);
+      var corner = inCorner(g.zoom > ZOOMED ? visibleBox() : box, t.clientX, t.clientY);
       holdTimer = root.setTimeout(function () { onHold(corner, interrupted); }, HOLD_MS);
     }
 
@@ -154,7 +162,8 @@
         var mx = (t.clientX - g.x0) * g.zoom, my = (t.clientY - g.y0) * g.zoom;
         if (mx * mx + my * my < SLOP * SLOP) { return; }
         stopHold();
-        if (g.zoom > ZOOMED || !g.at) { g.mode = 'ignore'; return; } // Safari pans the zoomed page
+        // Safari pans the zoomed page; a drag started over the panel or Diagnostics is meant for them.
+        if (g.zoom > ZOOMED || !g.at || g.panel || panelOpen()) { g.mode = 'ignore'; return; }
         g.mode = 'scroll';
       }
       if (ev.cancelable !== false) { ev.preventDefault(); }

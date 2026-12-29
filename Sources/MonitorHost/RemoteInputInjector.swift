@@ -26,7 +26,12 @@ public final class RemoteInputInjector: @unchecked Sendable {
     private var lastTap: (x: Double, y: Double, at: TimeInterval, count: Int)?
     private var lastScroll: (x: Double, y: Double, at: TimeInterval)?
     private var remainder = (dx: 0.0, dy: 0.0)
+    private var ignoreUntil: TimeInterval = 0
 
+    /// Display points from the top; generous, a false hit only costs `menuBarCooldown`.
+    static let menuBarBandHeight = 40.0
+    /// A menu bar click may open Tagpane's menu; the guard only learns of it at `menuWillOpen`.
+    static let menuBarCooldown = 0.5
     static let multiClickInterval = 0.5
     static let multiClickDistance = 24.0
     static let scrollGap = 0.3
@@ -62,6 +67,11 @@ public final class RemoteInputInjector: @unchecked Sendable {
         // Read every time: the display may have moved or gone away since the last gesture.
         guard let display = displayBounds() else { return }
         let now = clock()
+        guard now >= ignoreUntil else {
+            lastTap = nil
+            lastScroll = nil
+            return
+        }
         switch input {
         case .tap(let fx, let fy):
             var p = RemoteInput.point(x: fx, y: fy, in: display)
@@ -75,6 +85,7 @@ public final class RemoteInputInjector: @unchecked Sendable {
             lastScroll = nil
             post(.move(x: p.x, y: p.y))
             post(.click(x: p.x, y: p.y, count: count))
+            holdAfterClick(atY: p.y, in: display)
         case .rightClick(let fx, let fy):
             let p = RemoteInput.point(x: fx, y: fy, in: display)
             // A context menu (or a refusal) ends any click or scroll sequence.
@@ -83,6 +94,7 @@ public final class RemoteInputInjector: @unchecked Sendable {
             guard allows(p.x, p.y) else { return }
             post(.move(x: p.x, y: p.y))
             post(.rightClick(x: p.x, y: p.y))
+            holdAfterClick(atY: p.y, in: display)
         case .scroll(let fx, let fy, let dx, let dy):
             let p = RemoteInput.point(x: fx, y: fy, in: display)
             guard allows(p.x, p.y) else { lastScroll = nil; return }
@@ -98,6 +110,11 @@ public final class RemoteInputInjector: @unchecked Sendable {
             remainder.dx -= ix; remainder.dy -= iy
             if ix != 0 || iy != 0 { post(.scroll(x: p.x, y: p.y, dx: Int32(ix), dy: Int32(iy))) }
         }
+    }
+
+    /// Counted from the moment the click was sent, hence a fresh clock read.
+    private func holdAfterClick(atY y: Double, in display: DisplayRect) {
+        if y - display.y < Self.menuBarBandHeight { ignoreUntil = clock() + Self.menuBarCooldown }
     }
 
     public static let iPadDisplayBounds: @Sendable () -> DisplayRect? = {

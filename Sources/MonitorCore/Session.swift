@@ -130,6 +130,10 @@ public final class SessionController: Sendable {
         var inputLimiter = MessageRateLimiter(limit: RemoteInput.ratePerSecond)
         /// Gestures accepted in this session (only the count is ever logged).
         var gestures = 0
+        /// Touch was turned off during this session: gestures already in flight keep the input budget.
+        var touchRevoked = false
+        /// The system stopped accepting injected events; cleared by turning touch on again.
+        var inputUnavailable = false
         var closing = false
         var gone = false
     }
@@ -363,7 +367,12 @@ public final class SessionController: Sendable {
                 details: ["deviceId": String(deviceId.prefix(8)), "enabled": "\(allowed)"])
             fx.changed = true
             guard let aid = s.activeID, let entry = s.entries[aid], entry.deviceId == deviceId else { return true }
-            if !allowed { self.inputDiscardHook() }
+            if allowed {
+                s.entries[aid]?.inputUnavailable = false
+            } else {
+                s.entries[aid]?.touchRevoked = true
+                self.inputDiscardHook()
+            }
             if s.phase == .streaming {
                 let conn = entry.conn
                 fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: allowed)) }
@@ -517,14 +526,18 @@ extension SessionController.State {
 
     mutating func handleMessage(_ raw: String, from id: String, _ t: Int, _ fx: inout Controller.Effects, _ c: Controller) {
         guard var entry = entries[id], !entry.closing, !entry.gone else { return }
+        var gesture: (sessionID: String, input: RemoteInput)?
         if entry.state == .session, raw.utf8.count <= RemoteInput.maxMessageBytes,
             case .success(.input(let sid, let input)) = SignalProtocol.parse(raw)
         {
-            return handleInput(id, sessionID: sid, input, t, &fx, c)
+            if usesInputBudget(id, entry) { return handleInput(id, sessionID: sid, input, t, &fx, c) }
+            gesture = (sid, input)
         }
         let allowed = entry.limiter.allow(now: t)
         entries[id] = entry
         guard allowed else { return fail(id, .rateLimited, &fx) }
+        // Within the signaling limit a well formed gesture is never an error; `handleInput` drops it.
+        if let gesture { return handleInput(id, sessionID: gesture.sessionID, gesture.input, t, &fx, c) }
 
         let msg: SignalMessage
         switch SignalProtocol.parse(raw) {
@@ -632,6 +645,13 @@ extension SessionController.State {
         }
     }
 
+    /// Only the streaming session of a device that has, or had in this session, touch control skips the
+    /// signaling limit: anyone else flooding `input` must be cut off like any other flood.
+    func usesInputBudget(_ id: String, _ entry: Controller.Entry) -> Bool {
+        guard phase == .streaming, activeID == id, let deviceId = entry.deviceId else { return false }
+        return entry.touchRevoked || devices.allowsTouch(deviceId: deviceId)
+    }
+
     /// Own rate limit. Anything not allowed is dropped, not an error: gestures already in flight when the user
     /// turns the control off are legitimate.
     mutating func handleInput(
@@ -640,8 +660,17 @@ extension SessionController.State {
         guard phase == .streaming, activeID == id,
             let deviceId = entries[id]?.deviceId, devices.allowsTouch(deviceId: deviceId),
             case .success = pairing.validateSession(socketID: id, sessionID: sessionID),
-            entries[id]?.inputLimiter.allow(now: t) == true
+            entries[id]?.inputLimiter.allow(now: t) == true,
+            let entry = entries[id], !entry.inputUnavailable
         else { return }
+        // Accessibility may be removed mid-session and nothing reports it: the next gesture finds out.
+        guard c.inputAvailable() else {
+            entries[id]?.inputUnavailable = true
+            let conn = entry.conn
+            fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: false)) }
+            fx.log(.warn, "input-unavailable", phase, details: ["deviceId": String(deviceId.prefix(8))])
+            return
+        }
         entries[id]?.gestures += 1
         c.onInput(input)   // under the lock on purpose, see `init`
     }

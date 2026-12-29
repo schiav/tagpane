@@ -174,3 +174,30 @@ test('hold: cancelled by a second finger or by the control going off', function 
   r.touch('start', [[512, 384]]); r.on = false; r.advance(650); r.touch('end', []);
   eq(r.sent.length, 0);
 });
+
+test('BH1 zoomed: holding the visible screen corner opens the panel', function () {
+  var r = touchRig();
+  r.zoomed = 2; window.innerWidth = 512; window.innerHeight = 384; window.pageXOffset = 256; window.pageYOffset = 192;
+  r.touch('start', [[266, 202]]); r.advance(650); r.touch('end', []);
+  eq([r.toggles, r.kinds('right-click').length], [1, 0]);
+});
+test('BH2 staggered pinch sends nothing', function () {
+  var r = touchRig();
+  r.touch('start', [[400, 300]]); r.advance(16); r.touch('move', [[388, 300]]);
+  r.touch('start', [[388, 300], [600, 300]]); r.advance(700); r.touch('end', [[600, 300]]); r.touch('end', []); r.advance(3000);
+  eq(r.sent, []);
+});
+test('BH3 panel open: drag does not scroll the Mac', function () {
+  var r = touchRig(); r.panel = true;
+  r.touch('start', [[512, 300]]); r.advance(16); r.touch('move', [[512, 360]]); r.advance(50); r.touch('end', []);
+  eq(r.kinds('scroll').length, 0);
+});
+test('BH4 pinch leftover, cancel and hold-drag', function () {
+  var r = touchRig();
+  r.touch('start', [[400, 300]]); r.touch('start', [[400, 300], [600, 300]]); r.touch('end', [[600, 300]]);
+  r.touch('move', [[700, 500]]); r.advance(700); r.touch('end', []); r.advance(3000);
+  eq(r.sent, []);
+  r.touch('start', [[400, 300]]); r.touch('cancel', []); r.advance(700); eq(r.sent, []);
+  r.touch('start', [[400, 300]]); r.advance(700); r.touch('move', [[400, 500]]); r.touch('end', []); r.advance(3000);
+  eq(r.sent.map(function (m) { return m.kind; }), ['right-click']);
+});

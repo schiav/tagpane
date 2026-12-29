@@ -91,6 +91,50 @@ import Testing
         #expect(total == 6)
     }
 
+    private func clicks(_ events: [PointerEvent]) -> Int {
+        events.filter {
+            switch $0 {
+            case .click, .rightClick: true
+            default: false
+            }
+        }.count
+    }
+
+    /// The first tap may open Tagpane's own menu; the second must not reach it before `menuWillOpen`.
+    @Test(arguments: [RemoteInput.tap(x: 0.9, y: 0.01), .rightClick(x: 0.9, y: 0.01)])
+    func aClickOnTheMenuBarDropsEveryGestureForAWhile(first: RemoteInput) {
+        let (i, b) = make()
+        i.handle(first); i.drain()
+        let sent = b.events
+        #expect(clicks(sent) == 1)
+        b.now = 0.499
+        i.handle(.tap(x: 0.9, y: 0.2))
+        i.handle(.rightClick(x: 0.5, y: 0.5))
+        i.handle(.scroll(x: 0.5, y: 0.5, dx: 0, dy: 10))
+        i.drain()
+        #expect(b.events == sent)
+        b.now = 0.5
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(clicks(b.events) == 2)
+    }
+
+    @Test func aClickBelowTheMenuBarBlocksNothing() {
+        let (i, b) = make()
+        i.handle(.tap(x: 0.5, y: (RemoteInputInjector.menuBarBandHeight + 1) / 768))
+        i.handle(.tap(x: 0.2, y: 0.5))
+        i.drain()
+        #expect(clicks(b.events) == 2)
+    }
+
+    @Test func aRefusedClickOnTheMenuBarBlocksNothing() {
+        let (i, b) = make()
+        b.blocked = true
+        i.handle(.tap(x: 0.5, y: 0)); i.drain()
+        b.blocked = false
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(clicks(b.events) == 1)
+    }
+
     @Test func withoutTheIPadDisplayNothingIsPosted() {
         let (i, b) = make()
         b.display = nil
