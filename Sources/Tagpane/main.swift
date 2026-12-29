@@ -26,6 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let bringWindowsItem = NSMenuItem(title: AppDelegate.tr(.menuBringWindows), action: #selector(bringWindows), keyEquivalent: "")
     private let windowMover = WindowMover(gateway: SystemAccessibilityGateway(), logFile: AppDelegate.paths.appLog)
     private let disconnectNotifier = DisconnectNotifier()
+    // SPIKE: touch control from the iPad; off at every launch.
+    private let touchItem = NSMenuItem(title: "Controle por toque (teste)", action: #selector(toggleTouchControl), keyEquivalent: "")
+    private let inputInjector = RemoteInputInjector()
     private var monitorStatus: MonitorStatus = .ready
     private var monitorCheckedAt = Date.distantPast
     private lazy var monitorIdentity = MonitorIdentityStore(file: Self.paths.monitorFile)
@@ -71,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         bringWindowsItem.target = self
         bringWindowsItem.isEnabled = false
         menu.addItem(bringWindowsItem)
+        touchItem.target = self
+        menu.addItem(touchItem)
         menu.addItem(.separator())
         for action in [approveItem, rejectItem, pairItem, stopItem] {
             action.target = self
@@ -101,7 +106,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 baseDir: Self.baseDir, paths: Self.paths, hostOverride: LANDiscovery.hostOverride(arguments: CommandLine.arguments)),
             // P53b: after 30 s without the iPad, offer to bring the windows back (only if some are on its display).
             windowsOnTarget: { [weak self] in await self?.windowsOnIPadDisplay() ?? nil },
-            onDisconnectNotice: { [weak self] in self?.disconnectNotifier.post() }
+            onDisconnectNotice: { [weak self] in self?.disconnectNotifier.post() },
+            onInput: { [inputInjector] in inputInjector.handle($0) }
         ) { [weak self] status, state in
             self?.refresh(status: status, state: state)
         }
@@ -375,6 +381,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
+    }
+
+    /// SPIKE: without Accessibility it only asks for it and stays off (no polling, ADR 0009).
+    @objc private func toggleTouchControl() {
+        guard let host else { return }
+        let on = !host.session.inputEnabled
+        if on, !windowMover.isTrusted {
+            windowMover.requestAccess()
+            let alert = NSAlert()
+            alert.messageText = "Falta a permissão de Acessibilidade"
+            alert.informativeText = "Autorize o Tagpane em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade e ligue o controle por toque de novo."
+            alert.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            return
+        }
+        host.session.setInputEnabled(on)
+        touchItem.state = on ? .on : .off
     }
 
     @objc private func approve() { _ = host?.session.approve() }

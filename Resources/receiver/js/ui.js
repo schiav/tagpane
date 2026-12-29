@@ -471,6 +471,8 @@
       video: video,
       setStatus: setStatus,
       setFullscreen: setFullscreen,
+      overlayVisible: overlayVisible,
+      toggleOverlay: toggleUi,
       showPlay: showPlay,
       setStats: setStats,
       setSample: setSample,

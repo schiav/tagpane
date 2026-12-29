@@ -75,7 +75,7 @@ function world(opts) {
     w.now = end;
   };
   w.boot = function () {
-    ['protocol', 'storage', 'connection', 'media', 'i18n', 'ui', 'main'].forEach(function (n) { load('Resources/receiver/js/' + n + '.js'); });
+    ['protocol', 'storage', 'connection', 'media', 'i18n', 'ui', 'touch', 'main'].forEach(function (n) { load('Resources/receiver/js/' + n + '.js'); });
   };
   w.status = function () { return w.els.status.textContent; };
   w.server = function (obj) { obj.v = 1; var s = w.sockets[w.sockets.length - 1]; s.onmessage({ data: JSON.stringify(obj) }); };
@@ -538,4 +538,76 @@ test('i18n: an English iPad gets English screens, and boot fills the static mark
   eq(w.els['screen-title'].textContent, 'Pair this iPad');
   w.els['pin-input'].value = '12'; w.els['connect-btn'].click();
   eq(w.status(), 'Enter the 6-digit code shown on the Mac.');
+});
+
+// ---- SPIKE: touch control ----
+function touchWorld(on) {
+  var w = playingWorld(), v = w.els.video;
+  window.document.documentElement = { clientWidth: 1024 }; window.innerWidth = 1024;
+  v.getBoundingClientRect = function () { return { left: 0, top: 0, width: 1024, height: 748 }; };
+  w.prevented = 0;
+  w.touch = function (name, pts) {
+    v.listeners['touch' + name]({ touches: pts.map(function (p) { return { clientX: p[0], clientY: p[1] }; }), preventDefault: function () { w.prevented++; } });
+  };
+  w.inputs = function () { return w.sockets[w.sockets.length - 1].sent.filter(function (m) { return m.type === 'input'; }); };
+  if (on) { w.server({ type: 'input-state', enabled: true }); }
+  return w;
+}
+
+test('touch: off by default, nothing is sent and the native click is kept', function () {
+  var w = touchWorld(false);
+  w.touch('start', [[512, 374]]); w.touch('end', []);
+  eq(w.inputs().length, 0); eq(w.prevented, 0);
+});
+
+test('touch: a tap sends the fraction of the image (bars discounted) and suppresses the click', function () {
+  var w = touchWorld(true);
+  w.touch('start', [[512, 374]]); w.touch('end', []);
+  eq(w.inputs().length, 1);
+  var m = w.inputs()[0];
+  eq([m.v, m.sessionId, m.kind, m.x, m.y, m.dx, m.dy], [1, SID, 'tap', 0.5, 0.5, 0, 0]);
+  eq(w.prevented, 1); eq(w.els.overlay.hidden, true);
+  w.touch('start', [[2, 374]]); w.touch('end', []); // side bar
+  eq(w.inputs().length, 1);
+});
+
+test('touch: a drag scrolls in batches, in display points, and never clicks', function () {
+  var w = touchWorld(true), sum = 0, i;
+  w.touch('start', [[512, 374]]);
+  for (i = 1; i <= 10; i++) { w.touch('move', [[512, 374 + i * 10]]); }
+  eq(w.inputs().length, 0);
+  w.advance(40); eq(w.inputs().length, 1);
+  w.touch('move', [[512, 484]]); w.touch('end', []);
+  w.inputs().forEach(function (m) { eq(m.kind, 'scroll'); eq(m.y, 0.5); sum += m.dy; });
+  ok(Math.abs(sum - 110 * 768 / 748) < 0.001, String(sum));
+});
+
+test('touch: pinch and panning while zoomed stay with Safari; a zoomed tap still clicks', function () {
+  var w = touchWorld(true);
+  w.touch('start', [[400, 300]]); w.touch('start', [[400, 300], [600, 300]]);
+  w.touch('move', [[300, 300], [700, 300]]); w.touch('end', [[300, 300]]); w.touch('move', [[200, 300]]); w.touch('end', []);
+  eq(w.inputs().length, 0); eq(w.prevented, 0);
+  window.innerWidth = 512;
+  w.touch('start', [[400, 300]]); w.touch('move', [[450, 300]]); w.touch('end', []);
+  eq(w.inputs().length, 0); eq(w.prevented, 0);
+  w.touch('start', [[512, 374]]); w.touch('end', []);
+  eq(w.inputs().length, 1);
+});
+
+test('touch: holding a corner opens the overlay, a tap then closes it without clicking; holding elsewhere does nothing', function () {
+  var w = touchWorld(true);
+  w.touch('start', [[1000, 20]]); w.advance(650);
+  eq(w.els.overlay.hidden, false);
+  w.touch('end', []); eq(w.inputs().length, 0);
+  w.touch('start', [[512, 374]]); w.touch('end', []);
+  eq(w.els.overlay.hidden, true); eq(w.inputs().length, 0);
+  w.touch('start', [[512, 374]]); w.advance(650); w.touch('end', []);
+  eq(w.els.overlay.hidden, true); eq(w.inputs().length, 0);
+});
+
+test('touch: the Mac turning it off, or a dropped socket, restores the normal tap', function () {
+  var w = touchWorld(true);
+  w.server({ type: 'input-state', enabled: false });
+  w.touch('start', [[512, 374]]); w.touch('end', []);
+  eq(w.inputs().length, 0); eq(w.prevented, 0);
 });

@@ -127,6 +127,7 @@ public final class SessionController: Sendable {
         var statsGate = StatsGate()
         var stopped: [String] = []
         var limiter = MessageRateLimiter()
+        var inputLimiter = MessageRateLimiter(limit: RemoteInput.ratePerSecond)
         var closing = false
         var gone = false
     }
@@ -148,6 +149,8 @@ public final class SessionController: Sendable {
         var pinPublished = false
         /// A `resume` from the device that owns the active session, waiting for the old one to stop.
         var parkedResume: ParkedResume?
+        /// SPIKE: touch control, off at every launch.
+        var inputEnabled = false
     }
 
     fileprivate struct ParkedResume: Sendable {
@@ -172,6 +175,7 @@ public final class SessionController: Sendable {
     private let fallbackProfileLevelID: String?
     private let readyHook: @Sendable (String) -> Void
     private let answerHook: @Sendable (String, NegotiatedH264, String) -> Void
+    private let inputHook: @Sendable (RemoteInput) -> Void
     private let logSink: @Sendable (SessionLogEvent) -> Void
     private let onChange: @Sendable (SessionPublicState) -> Void
     private let deviceDelivery: DeviceSnapshotDelivery
@@ -189,6 +193,7 @@ public final class SessionController: Sendable {
         fallbackProfileLevelID: String? = nil,
         onReceiverReady: @escaping @Sendable (_ sessionID: String) -> Void = { _ in },
         onAnswer: @escaping @Sendable (_ sessionID: String, _ negotiated: NegotiatedH264, _ sdp: String) -> Void = { _, _, _ in },
+        onInput: @escaping @Sendable (RemoteInput) -> Void = { _ in },
         log: @escaping @Sendable (SessionLogEvent) -> Void = { _ in },
         onChange: @escaping @Sendable (SessionPublicState) -> Void = { _ in },
         onDevicesChanged: @escaping @Sendable (DeviceRegistry) -> Void = { _ in }
@@ -201,6 +206,7 @@ public final class SessionController: Sendable {
         self.fallbackProfileLevelID = fallbackProfileLevelID
         self.readyHook = onReceiverReady
         self.answerHook = onAnswer
+        self.inputHook = onInput
         self.logSink = log
         self.onChange = onChange
         self.deviceDelivery = DeviceSnapshotDelivery(hook: onDevicesChanged)
@@ -335,6 +341,20 @@ public final class SessionController: Sendable {
         }
     }
 
+    /// SPIKE: lets the connected iPad click and scroll on its own display.
+    public func setInputEnabled(_ on: Bool) {
+        run { s, fx, _ in
+            guard s.inputEnabled != on else { return }
+            s.inputEnabled = on
+            fx.log(.info, "input-control", s.phase, details: ["enabled": "\(on)"])
+            if s.phase == .streaming, let aid = s.activeID, let conn = s.entries[aid]?.conn {
+                fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: on)) }
+            }
+        }
+    }
+
+    public var inputEnabled: Bool { lock.withLockUnchecked { $0.inputEnabled } }
+
     /// Remembered devices (no secrets: only hashes are stored).
     public func deviceList() -> [DeviceRecord] {
         lock.withLockUnchecked { $0.devices.list }
@@ -396,6 +416,7 @@ public final class SessionController: Sendable {
     fileprivate var deviceDelivery_: DeviceSnapshotDelivery { deviceDelivery }
     fileprivate func nextDeviceSnapshotVersion() -> Int { snapshotCounter.withLock { $0 += 1; return $0 } }
     fileprivate var onReady: @Sendable (String) -> Void { readyHook }
+    fileprivate var onInput: @Sendable (RemoteInput) -> Void { inputHook }
     fileprivate var onAnswered: @Sendable (String, NegotiatedH264, String) -> Void { answerHook }
 
     // MARK: Mensagens
@@ -477,6 +498,11 @@ extension SessionController.State {
 
     mutating func handleMessage(_ raw: String, from id: String, _ t: Int, _ fx: inout Controller.Effects, _ c: Controller) {
         guard var entry = entries[id], !entry.closing, !entry.gone else { return }
+        if entry.state == .session, raw.utf8.count <= RemoteInput.maxMessageBytes,
+            case .success(.input(let sid, let input)) = SignalProtocol.parse(raw)
+        {
+            return handleInput(id, sessionID: sid, input, t, &fx, c)
+        }
         let allowed = entry.limiter.allow(now: t)
         entries[id] = entry
         guard allowed else { return fail(id, .rateLimited, &fx) }
@@ -569,15 +595,35 @@ extension SessionController.State {
                     negotiationDeadline = nil
                     setPhase(.streaming, &fx)
                     fx.changed = true
+                    if inputEnabled {
+                        let conn = entry.conn
+                        fx.actions.append { conn.send(text: SignalOutbound.inputState(enabled: true)) }
+                    }
                 }
             case .stats(_, let sample):
                 if entries[id]?.statsGate.allow(now: t) == true {
                     fx.log(.info, "receiver-stats", phase, details: Controller.describe(sample))
                 }
-            case .pairRequest, .resume:
+            case .pairRequest, .resume, .input:
                 fail(id, .badMessage, &fx)
             }
         }
+    }
+
+    /// SPIKE: own rate limit. Anything not allowed is dropped, not an error: gestures already in flight when the
+    /// user turns the control off are legitimate.
+    mutating func handleInput(
+        _ id: String, sessionID: String, _ input: RemoteInput, _ t: Int, _ fx: inout Controller.Effects, _ c: Controller
+    ) {
+        guard inputEnabled, phase == .streaming, activeID == id,
+            case .success = pairing.validateSession(socketID: id, sessionID: sessionID),
+            entries[id]?.inputLimiter.allow(now: t) == true
+        else { return }
+        if case .tap(let x, let y) = input {
+            fx.log(.info, "input-tap", phase, details: ["x": String(format: "%.4f", x), "y": String(format: "%.4f", y)])
+        }
+        let hook = c.onInput
+        fx.actions.append { hook(input) }
     }
 
     /// `resume` as first message: remembered device, no approval. Failures share the PIN limiter.

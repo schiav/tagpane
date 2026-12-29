@@ -130,11 +130,13 @@ public enum SignalMessage: Equatable, Sendable {
     case playing(sessionId: String, width: Int, height: Int)
     case stats(sessionId: String, sample: StatsSample)
     case stop(sessionId: String, reason: SignalReason)
+    /// SPIKE: touch gesture; only acted on while the user turned touch control on.
+    case input(sessionId: String, input: RemoteInput)
 
     public var sessionId: String? {
         switch self {
         case .pairRequest, .resume: nil
-        case .receiverReady(let s), .answer(let s, _), .playing(let s, _, _), .stats(let s, _), .stop(let s, _): s
+        case .receiverReady(let s), .answer(let s, _), .playing(let s, _, _), .stats(let s, _), .stop(let s, _), .input(let s, _): s
         }
     }
 }
@@ -220,6 +222,13 @@ public enum SignalProtocol {
                 case .string(let r)? = o["reason"], let reason = SignalReason(rawValue: r)
             else { return nil }
             return .stop(sessionId: sid, reason: reason)
+        case "input":
+            guard exact(["sessionId", "kind", "x", "y", "dx", "dy"]), let sid = o["sessionId"]?.sessionId,
+                case .string(let kind)? = o["kind"], let x = o["x"]?.number, let y = o["y"]?.number,
+                let dx = o["dx"]?.number, let dy = o["dy"]?.number,
+                let input = RemoteInput.parse(kind: kind, x: x, y: y, dx: dx, dy: dy)
+            else { return nil }
+            return .input(sessionId: sid, input: input)
         default:
             return nil
         }
@@ -244,7 +253,7 @@ public enum SignalProtocol {
             guard sameSession else { return .failure(.authFailed) }
             if !ctx.answered || !(ctx.phase == .negotiating || ctx.phase == .streaming) { return .failure(.badMessage) }
             return .success(.proceed)
-        case .stats:
+        case .stats, .input:
             guard sameSession else { return .failure(.authFailed) }
             return ctx.phase == .streaming ? .success(.proceed) : .failure(.badMessage)
         case .pairRequest, .resume:
@@ -341,6 +350,8 @@ public enum SignalOutbound {
     public static func stop(sessionId: String, reason: SignalReason) -> String {
         encode(["type": "stop", "sessionId": sessionId, "reason": reason.rawValue])
     }
+    /// SPIKE: tells the receiver whether taps and drags go to the Mac.
+    public static func inputState(enabled: Bool) -> String { encode(["type": "input-state", "enabled": enabled]) }
     public static func error(_ reason: SignalReason) -> String {
         encode(["type": "error", "code": reason.rawValue, "message": publicMessage(reason)])
     }

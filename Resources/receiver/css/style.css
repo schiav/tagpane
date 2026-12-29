@@ -99,7 +99,7 @@ body.s-diag #status, body.s-diag #fields, body.s-diag #pin-block, body.s-diag #d
 /* T08: playing, the page is only the video; tapping it shows status and Disconnect over it. */
 body.fullscreen main { display: block; min-height: 0; padding: 0; }
 body.fullscreen main > * { display: none; }
-body.fullscreen #video { display: block; position: fixed; top: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; object-fit: contain; background: #000; }
+body.fullscreen #video { display: block; position: fixed; top: 0; left: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; object-fit: contain; background: #000; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 /* P42: streaming overlay over the video (top-right label, bottom-right actions); hides itself after 3 s */
 .overlay[hidden] { display: none; }

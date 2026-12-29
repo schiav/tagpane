@@ -125,13 +125,14 @@ public final class HostController {
         settings: HostSettings,
         windowsOnTarget: @escaping @Sendable () async -> Bool? = { nil },
         onDisconnectNotice: @escaping @MainActor () -> Void = {},
+        onInput: @escaping @Sendable (RemoteInput) -> Void = { _ in },
         onUpdate: @escaping @MainActor (ServerStatus, SessionPublicState) -> Void
     ) {
         self.init(
             settings: settings, makeServer: Self.makeNIOServer, makeEngine: Self.makeWebRTCEngine,
             pickDisplay: Self.pickDummyDisplay, discoverHost: { try LANDiscovery.discover() },
             displayActivity: SystemDisplayActivity(), windowsOnTarget: windowsOnTarget,
-            onDisconnectNotice: onDisconnectNotice, onUpdate: onUpdate)
+            onDisconnectNotice: onDisconnectNotice, onInput: onInput, onUpdate: onUpdate)
     }
 
     /// `makeServer` and `makeEngine` let tests substitute doubles for the network and media layers.
@@ -147,6 +148,7 @@ public final class HostController {
         clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         windowsOnTarget: @escaping @Sendable () async -> Bool? = { nil },
         onDisconnectNotice: @escaping @MainActor () -> Void = {},
+        onInput: @escaping @Sendable (RemoteInput) -> Void = { _ in },
         onUpdate: @escaping @MainActor (ServerStatus, SessionPublicState) -> Void
     ) {
         self.settings = settings
@@ -194,6 +196,7 @@ public final class HostController {
             receiverVersion: ReceiverVersion.read(fromReceiverDirectory: settings.receiverDirectory),
             onReceiverReady: { id in Task { @MainActor in relay.host?.receiverReady(sessionID: id) } },
             onAnswer: { id, negotiated, sdp in Task { @MainActor in relay.host?.answerReceived(sessionID: id, sdp: sdp) } },
+            onInput: onInput,
             log: { event in
                 logQueue.async {
                     do { try StartupLog.append(line: event.jsonLine(), to: logFile) } catch {

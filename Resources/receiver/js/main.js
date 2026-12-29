@@ -1,6 +1,6 @@
 // Receiver entry point (plan §2.4): wires connection.js (state machine), storage.js, media.js and ui.js,
 // owns the WebSocket and performs the effects the model asks for. ES5, no modules, no inline script.
-// Load order (index.html): protocol, storage, connection, media, i18n, ui, main (i18n before ui).
+// Load order (index.html): protocol, storage, connection, media, i18n, ui, touch, main (i18n before ui).
 (function () {
   'use strict';
 
@@ -18,6 +18,7 @@
   var ws = null;
   var sessionId = null;
   var paired = false;
+  var inputOn = false; // SPIKE: the Mac accepts touch control
 
   // Connection: the model comes from connection.js; here we only perform the effects.
   var model = conn.initial();
@@ -56,6 +57,7 @@
     ws = null;
     sessionId = null;
     paired = false;
+    inputOn = false;
     media.teardown();
     if (old) {
       old.onopen = null; old.onmessage = null; old.onclose = null; old.onerror = null;
@@ -108,7 +110,7 @@
       pin = '';
     };
     sock.onmessage = function (ev) { if (ws === sock) { onMessage(ev); } };
-    sock.onclose = function () { if (ws === sock) { ws = null; sessionId = null; paired = false; media.teardown(); dispatch({ type: 'socket-closed' }); } };
+    sock.onclose = function () { if (ws === sock) { ws = null; sessionId = null; paired = false; inputOn = false; media.teardown(); dispatch({ type: 'socket-closed' }); } };
     sock.onerror = function () { /* onclose reports it */ };
   }
 
@@ -196,6 +198,8 @@
       pendingCredential = null;
     } else if (m.type === 'offer') {
       media.onOffer(m);
+    } else if (m.type === 'input-state') {
+      inputOn = m.enabled === true;
     } else if (m.type === 'stop') {
       if (!paired || m.sessionId !== sessionId) { return; }
       dispatch(event);
@@ -237,6 +241,17 @@
   if (typeof window.addEventListener === 'function') { window.addEventListener('pagehide', function () { dispatch({ type: 'hidden' }); }); }
   if (typeof document.addEventListener === 'function') { document.addEventListener('visibilitychange', onVisibility); }
   IMM.ui.trackKeyboard(document);
+  if (IMM.touch && ui.video) {
+    IMM.touch.attach({
+      video: ui.video,
+      enabled: function () { return inputOn && paired && model.state === 'STREAMING'; },
+      overlayVisible: ui.overlayVisible,
+      toggleOverlay: ui.toggleOverlay,
+      send: function (e) {
+        send({ v: VERSION, type: 'input', sessionId: sessionId, kind: e.kind, x: e.x, y: e.y, dx: e.dx, dy: e.dy });
+      }
+    });
+  }
   ui.showPlay(false);
   ui.renderDiag(protocol.detect());
   (function boot() {

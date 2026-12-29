@@ -1,0 +1,50 @@
+import Foundation
+import MonitorCore
+import Testing
+@testable import MonitorHost
+
+// SPIKE: touch control. Nothing here posts real events.
+@Suite struct RemoteInputInjectorTests {
+    final class Box: @unchecked Sendable {
+        var events: [PointerEvent] = []
+        var now = 0.0
+        var display: DisplayRect? = DisplayRect(x: 1920, y: 0, width: 1024, height: 768)
+    }
+    private func make() -> (RemoteInputInjector, Box) {
+        let b = Box()
+        return (RemoteInputInjector(displayBounds: { b.display }, clock: { b.now }, post: { b.events.append($0) }), b)
+    }
+
+    @Test func tapMovesAndClicksOnTheIPadDisplay() {
+        let (i, b) = make()
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(b.events == [.move(x: 2432, y: 384), .click(x: 2432, y: 384, count: 1)])
+    }
+
+    @Test func aSecondNearbyTapInTimeIsADoubleClickOnTheSamePoint() {
+        let (i, b) = make()
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        b.now = 0.3
+        i.handle(.tap(x: 0.51, y: 0.5)); i.drain()
+        #expect(b.events.last == .click(x: 2432, y: 384, count: 2))
+        b.now = 2
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(b.events.last == .click(x: 2432, y: 384, count: 1))
+    }
+
+    @Test func scrollMovesThePointerOnceAndKeepsFractions() {
+        let (i, b) = make()
+        for _ in 0..<4 { i.handle(.scroll(x: 0, y: 0, dx: 0, dy: 1.5)) }
+        i.drain()
+        #expect(b.events.filter { if case .move = $0 { true } else { false } }.count == 1)
+        let total = b.events.reduce(0) { if case .scroll(_, _, _, let dy) = $1 { $0 + Int(dy) } else { $0 } }
+        #expect(total == 6)
+    }
+
+    @Test func withoutTheIPadDisplayNothingIsPosted() {
+        let (i, b) = make()
+        b.display = nil
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(b.events.isEmpty)
+    }
+}

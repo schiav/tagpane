@@ -1,0 +1,100 @@
+import ApplicationServices
+import Foundation
+import MonitorCore
+import MonitorMedia
+
+/// One pointer event in global top-left coordinates.
+public enum PointerEvent: Equatable, Sendable {
+    case move(x: Double, y: Double)
+    case click(x: Double, y: Double, count: Int)
+    case scroll(x: Double, y: Double, dx: Int32, dy: Int32)
+}
+
+/// SPIKE: turns touch gestures into mouse events, always inside the iPad's display. Needs Accessibility; without it
+/// macOS silently discards the events. Work runs on one serial queue (gestures arrive on the network threads).
+public final class RemoteInputInjector: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.schiav.tagpane.input", qos: .userInteractive)
+    private let displayBounds: @Sendable () -> DisplayRect?
+    private let clock: @Sendable () -> TimeInterval
+    private let post: @Sendable (PointerEvent) -> Void
+    // Only touched on `queue`.
+    private var lastTap: (x: Double, y: Double, at: TimeInterval, count: Int)?
+    private var lastScroll: (x: Double, y: Double, at: TimeInterval)?
+    private var remainder = (dx: 0.0, dy: 0.0)
+
+    static let multiClickInterval = 0.5
+    static let multiClickDistance = 24.0
+    static let scrollGap = 0.3
+
+    public init(
+        displayBounds: @escaping @Sendable () -> DisplayRect? = RemoteInputInjector.iPadDisplayBounds,
+        clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        post: @escaping @Sendable (PointerEvent) -> Void = RemoteInputInjector.postToSystem
+    ) {
+        self.displayBounds = displayBounds; self.clock = clock; self.post = post
+    }
+
+    public func handle(_ input: RemoteInput) { queue.async { self.process(input) } }
+
+    /// Waits for the queued gestures (tests).
+    func drain() { queue.sync {} }
+
+    private func process(_ input: RemoteInput) {
+        // Read every time: the display may have moved or gone away since the last gesture.
+        guard let display = displayBounds() else { return }
+        let now = clock()
+        switch input {
+        case .tap(let fx, let fy):
+            var p = RemoteInput.point(x: fx, y: fy, in: display)
+            var count = 1
+            if let l = lastTap, now - l.at <= Self.multiClickInterval, hypot(p.x - l.x, p.y - l.y) <= Self.multiClickDistance {
+                count = l.count + 1
+                p = (l.x, l.y)   // a finger never lands twice on the same pixel; a double click must
+            }
+            lastTap = (p.x, p.y, now, count)
+            lastScroll = nil
+            post(.move(x: p.x, y: p.y))
+            post(.click(x: p.x, y: p.y, count: count))
+        case .scroll(let fx, let fy, let dx, let dy):
+            let p = RemoteInput.point(x: fx, y: fy, in: display)
+            let continues = lastScroll.map { $0.x == p.x && $0.y == p.y && now - $0.at <= Self.scrollGap } ?? false
+            if !continues {
+                remainder = (0, 0)
+                post(.move(x: p.x, y: p.y))   // the window under the pointer is the one that scrolls
+            }
+            lastScroll = (p.x, p.y, now)
+            lastTap = nil
+            remainder.dx += dx; remainder.dy += dy
+            let ix = remainder.dx.rounded(.towardZero), iy = remainder.dy.rounded(.towardZero)
+            remainder.dx -= ix; remainder.dy -= iy
+            if ix != 0 || iy != 0 { post(.scroll(x: p.x, y: p.y, dx: Int32(ix), dy: Int32(iy))) }
+        }
+    }
+
+    public static let iPadDisplayBounds: @Sendable () -> DisplayRect? = {
+        let (displays, primary) = DisplayEnumerator.current()
+        guard let choice = try? DisplayTarget.pickExtended(displays: displays, primaryID: primary) else { return nil }
+        return displays.first { $0.id == choice.displayID }?.bounds
+    }
+
+    public static let postToSystem: @Sendable (PointerEvent) -> Void = { event in
+        func mouse(_ type: CGEventType, _ x: Double, _ y: Double, _ count: Int) {
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)
+            if count > 0 { e?.setIntegerValueField(.mouseEventClickState, value: Int64(count)) }
+            e?.post(tap: .cghidEventTap)
+        }
+        switch event {
+        case .move(let x, let y):
+            mouse(.mouseMoved, x, y, 0)
+        case .click(let x, let y, let count):
+            mouse(.leftMouseDown, x, y, count)
+            usleep(15_000)   // some controls ignore a zero-length press
+            mouse(.leftMouseUp, x, y, count)
+        case .scroll(let x, let y, let dx, let dy):
+            // Positive wheel values move the content down/right: it follows the finger.
+            let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)
+            e?.location = CGPoint(x: x, y: y)
+            e?.post(tap: .cghidEventTap)
+        }
+    }
+}
