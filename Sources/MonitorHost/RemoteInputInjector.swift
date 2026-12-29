@@ -12,8 +12,9 @@ public enum PointerEvent: Equatable, Sendable {
     case rightClick(x: Double, y: Double)
 }
 
-/// SPIKE: turns touch gestures into mouse events, always inside the iPad's display. Needs Accessibility; without it
-/// macOS silently discards the events. Work runs on one serial queue (gestures arrive on the network threads).
+/// Turns touch gestures into mouse events, always inside the iPad's display, so a gesture cannot be aimed at the
+/// other screens. Needs Accessibility; without it macOS silently discards the events. Work runs on one serial queue
+/// (gestures arrive on the network threads).
 public final class RemoteInputInjector: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.schiav.tagpane.input", qos: .userInteractive)
     private let displayBounds: @Sendable () -> DisplayRect?

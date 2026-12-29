@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import MonitorCore
 
-// SPIKE: touch control.
+// Touch control.
 final class InputProbe: @unchecked Sendable {
     var got: [RemoteInput] = []
     var discards = 0

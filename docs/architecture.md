@@ -101,6 +101,25 @@ stateDiagram-v2
 
 Every end of a session carries a typed reason (`SignalReason`, for example `USER_STOP`, `CONNECTION_LOST`, `HOST_SLEEP`, `NETWORK_CHANGED`, `ICE_FAILED`), which the receiver maps to a message and a retry policy. Only an authenticated device can get `BUSY`; unauthenticated sockets are limited separately.
 
+## Touch control
+
+Off by default, allowed per device from the Mac menu ([ADR 0012](adr/0012-touch-control.md)). The gestures are listed in the [README](../README.md#touch-control).
+
+```
+touch.js -> input (WebSocket) -> SessionController.handleInput -> RemoteInputInjector -> CGEvent
+```
+
+Both messages carry the protocol version `v`, like the others.
+
+| Message | Direction | Fields |
+|---|---|---|
+| `input-state` | host → receiver | `enabled`. Sent `true` when an allowed device starts streaming with Accessibility granted; `true` or `false` when the menu choice changes during streaming; `false` when a gesture finds Accessibility removed. |
+| `input` | receiver → host | `sessionId`, `kind` (`tap`, `right-click`, `scroll`), `x`, `y` (0 to 1, fractions of the video image), `dx`, `dy` (display points, at most 2000 in magnitude; zero for clicks). No other fields; at most 256 bytes. |
+
+A well-formed gesture that is not allowed (no permission, not streaming, wrong session) is dropped without an error. The budget is 60 per second, excess dropped, only for the streaming session of a device that has, or had in that session, the permission. Otherwise `input` counts against the signalling limit of 10 messages per second, and exceeding it ends the connection with `RATE_LIMITED`.
+
+The injector maps positions into the current bounds of the iPad's display and works on its own serial queue; queued gestures are discarded when the permission is turned off or the session ends. `OwnUIGuard` refuses every gesture while Tagpane's menu or an alert is open, on any point where the frontmost window is Tagpane's, and when the window list cannot be read. Two taps within 0.5 s and 24 points make a double click. After a click in the top 40 points of the display, all gestures are dropped for 500 ms.
+
 ## Ephemeral PKI
 
 `Scripts/setup-tls.sh` creates a CA in a private `0700` temp directory, signs one server certificate (RSA 2048, SHA-256, `CA:FALSE`, SAN `DNS` + `IP`, EKU serverAuth, 825 days), deletes the CA key and writes only `server.key`, `server.crt` and the public `tagpane-ca.crt` to the data directory. The reason: a canary test on iOS 12.5.8 showed that iOS 12 does not enforce Name Constraints declared on a root, so a kept CA key could impersonate any site for that iPad. With no key left, the residual risk is a forgotten old CA on the iPad; renewing means a new CA and reinstalling it ([ADR 0007](adr/0007-ephemeral-ca.md), [`security.md`](security.md)). The app never creates or reads any CA key.
@@ -116,7 +135,7 @@ Every end of a session carries a typed reason (`SignalReason`, for example `USER
 
 | Layer | Where | What it covers |
 |---|---|---|
-| Swift Testing | `Tests/Monitor{Core,Net,Media,Host}Tests` | 645 tests: protocol parsing with hostile input, pairing and rate limits, session state machine and races, TLS and routes against a live local server, media engine with a fake peer and real libwebrtc offers, host orchestration with fakes |
+| Swift Testing | `Tests/Monitor{Core,Net,Media,Host}Tests` | 715 tests: protocol parsing with hostile input, pairing and rate limits, session state machine and races, TLS and routes against a live local server, media engine with a fake peer and real libwebrtc offers, host orchestration with fakes |
 | JavaScriptCore | `Tests/receiver/` (run by `Tests/receiver/run.sh`) | The ES5 receiver in a headless `jsc` harness, plus a guard that rejects syntax newer than ES5 |
 | Scripts | `Scripts/tests/` | TLS issuing and renewal, packaging (including the WebRTC checksum guards), install, signing identity, soak report, licenses, and a guard that fails if personal data is committed |
 
@@ -130,7 +149,8 @@ One command that exits non-zero on the first kind of failure it can see: `swift 
 
 - Hardened runtime with `disable-library-validation`, because WebRTC.framework carries no Team ID ([ADR 0008](adr/0008-hardened-runtime-disable-library-validation.md)).
 - Accessibility permission is requested only from a user action, never at launch ([ADR 0009](adr/0009-accessibility-on-demand.md)).
+- Touch control is off by default, per device, limited to the iPad's display and kept away from Tagpane's own UI ([ADR 0012](adr/0012-touch-control.md)).
 
 ## ADR index
 
-[0001 Swift over Electron](adr/0001-native-swift-over-electron.md) · [0002 H.264 Constrained Baseline](adr/0002-webrtc-h264-constrained-baseline.md) · [0003 ES5 receiver](adr/0003-es5-receiver-without-build.md) · [0004 mDNS name](adr/0004-mdns-local-address.md) · [0005 PIN + approve](adr/0005-pin-approve-remembered-device.md) · [0006 credential in localStorage](adr/0006-credential-in-localstorage-only.md) · [0007 ephemeral CA](adr/0007-ephemeral-ca.md) · [0008 hardened runtime](adr/0008-hardened-runtime-disable-library-validation.md) · [0009 Accessibility on demand](adr/0009-accessibility-on-demand.md) · [0010 Swift Testing on CLT](adr/0010-swift-testing-without-unsafeflags.md)
+[0001 Swift over Electron](adr/0001-native-swift-over-electron.md) · [0002 H.264 Constrained Baseline](adr/0002-webrtc-h264-constrained-baseline.md) · [0003 ES5 receiver](adr/0003-es5-receiver-without-build.md) · [0004 mDNS name](adr/0004-mdns-local-address.md) · [0005 PIN + approve](adr/0005-pin-approve-remembered-device.md) · [0006 credential in localStorage](adr/0006-credential-in-localstorage-only.md) · [0007 ephemeral CA](adr/0007-ephemeral-ca.md) · [0008 hardened runtime](adr/0008-hardened-runtime-disable-library-validation.md) · [0009 Accessibility on demand](adr/0009-accessibility-on-demand.md) · [0010 Swift Testing on CLT](adr/0010-swift-testing-without-unsafeflags.md) · [0011 localization](adr/0011-localization-without-xcode.md) · [0012 touch control](adr/0012-touch-control.md)

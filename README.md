@@ -33,7 +33,7 @@ It exists because the target iPad, an **iPad mini 3 stuck on iOS 12.5.8**, canno
   About 7× less CPU and 4× less memory at the same frame rate (1024×768). One scenario on one iPad; it does not measure start-up, long sessions or other hardware.
 - **Works on a real iPad mini 3 / iOS 12.5.8.** In the spike gate (three consecutive sessions of 6–8 minutes) video started about 1 s after approval, at a median of 29.2 fps ([`docs/spike/resultado-spike.md`](docs/spike/resultado-spike.md), in Portuguese). Results of the longer soak run are not published in this repository, so no long-session figures are claimed.
 - **No Xcode, no build step for the receiver.** Command Line Tools only; the receiver is ES5 served as-is.
-- **645 Swift tests** (Swift Testing), receiver tests in JavaScriptCore and offline script tests, all behind one command: `Scripts/verify.sh`.
+- **715 Swift tests** (Swift Testing), receiver tests in JavaScriptCore and offline script tests, all behind one command: `Scripts/verify.sh`.
 - **Reviewed.** Independent bug-hunting and security reviews are in [`docs/reviews/`](docs/reviews/); decisions are recorded as [ADRs](docs/adr/README.md).
 
 ## How it works
@@ -98,6 +98,28 @@ Notes:
 
 Remembered devices are listed under **Aparelhos** in the menu, where each can be forgotten.
 
+## Touch control
+
+Optional and **off by default**. An allowed iPad can click and scroll on its own display, so read the [security notes](docs/security.md) (in Portuguese) first.
+
+To turn it on, in the Tagpane menu choose **Devices** → the iPad → **Allow touch control** (**Aparelhos** → **Permitir controle por toque**). It needs the macOS **Accessibility** permission: if it is missing, Tagpane asks for it and leaves the option off; grant it in System Settings and choose the option again. Turn it off by unchecking the same item.
+
+| On the iPad | Result |
+|---|---|
+| Tap (shorter than 0.6 s) | Click; two quick taps on the same spot double-click |
+| One-finger drag, at 100 % zoom | Scroll; a flick keeps coasting, and a new touch stops it without clicking |
+| Hold still for 0.6 s | Right click |
+| Hold a corner for 0.6 s | Opens Tagpane's panel on the iPad (a tap on the video closes it); nothing happens on the Mac |
+| Pinch, or drag while zoomed in | Safari zooms and pans; nothing happens on the Mac |
+
+Limitations:
+
+- No window dragging or text selection, no keyboard, no multi-touch gestures on the Mac.
+- Tagpane's own menu, alerts and windows ignore the iPad.
+- After a click in the top 40 points of the iPad display (the menu bar area), all gestures are ignored for 500 ms.
+- If Accessibility is removed during a session, the next gesture is dropped and the iPad stops sending them. After granting it again, uncheck and check the menu item, or reconnect the iPad.
+- While the panel or Diagnostics is open, dragging does not scroll and holding does not right-click.
+
 ## Data and logs
 
 | What | Where |
@@ -112,7 +134,7 @@ Remembered devices are listed under **Aparelhos** in the menu, where each can be
 - Everything runs over HTTPS/WSS with a certificate from a CA that exists only while it signs: the CA key is deleted right after issuing, barring a crash or power loss mid-run ([ADR 0007](docs/adr/0007-ephemeral-ca.md)), because iOS 12 ignores Name Constraints.
 - First pairing needs a PIN shown on the Mac plus an explicit approval; the Mac stores only a SHA-256 hash of the device token ([ADR 0005](docs/adr/0005-pin-approve-remembered-device.md)).
 - Failed PINs and resumes are rate-limited per IP; the server answers a closed set of routes and checks `Host` and `Origin`.
-- Hardened runtime is on, with one documented exception (`disable-library-validation`) for the WebRTC framework ([ADR 0008](docs/adr/0008-hardened-runtime-disable-library-validation.md)); Accessibility is requested only when you ask to move windows ([ADR 0009](docs/adr/0009-accessibility-on-demand.md)).
+- Hardened runtime is on, with one documented exception (`disable-library-validation`) for the WebRTC framework ([ADR 0008](docs/adr/0008-hardened-runtime-disable-library-validation.md)); Accessibility is requested only when you ask to move windows or allow touch control ([ADR 0009](docs/adr/0009-accessibility-on-demand.md), [ADR 0012](docs/adr/0012-touch-control.md)).
 - Logs never contain the PIN, tokens or user agents. Full analysis (in Portuguese): [`docs/security.md`](docs/security.md).
 
 ## Known limitations
@@ -122,7 +144,6 @@ Remembered devices are listed under **Aparelhos** in the menu, where each can be
 - Not notarized. It is signed locally (ad-hoc or a self-signed identity), so it is meant to be built from source.
 - Renewing the certificate means installing the new CA on the iPad again and removing the old one.
 - Log rotation is process-local: do not run the app and `monitor-serve` on the same `--data-dir`.
-- The menu and the iPad screens are in Portuguese only.
 - `docs/spike/`, `docs/reviews/`, `docs/security.md` and `docs/plano-produto.md` are working records written in Portuguese.
 
 ## Repository layout

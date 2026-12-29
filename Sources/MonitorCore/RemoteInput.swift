@@ -1,6 +1,6 @@
 import Foundation
 
-/// SPIKE (touch control): one touch gesture from the iPad. `x`/`y` are fractions (0...1) of the video image, so
+/// One touch gesture from the iPad. `x`/`y` are fractions (0...1) of the video image, so
 /// the receiver can never name a point outside the iPad's display; `dx`/`dy` are display points.
 public enum RemoteInput: Equatable, Sendable {
     case tap(x: Double, y: Double)

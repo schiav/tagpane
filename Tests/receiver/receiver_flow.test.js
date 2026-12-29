@@ -540,7 +540,7 @@ test('i18n: an English iPad gets English screens, and boot fills the static mark
   eq(w.status(), 'Enter the 6-digit code shown on the Mac.');
 });
 
-// ---- SPIKE: touch control ----
+// ---- Touch control ----
 function touchWorld(on) {
   var w = playingWorld(), v = w.els.video;
   window.document.documentElement = { clientWidth: 1024 }; window.innerWidth = 1024;

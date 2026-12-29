@@ -51,12 +51,39 @@ são isentos, por isso os 825 dias.)
 ## Acessibilidade e `disable-library-validation`
 
 The app carries the `com.apple.security.cs.disable-library-validation` entitlement (WebRTC.framework has no Team ID),
-and "Trazer janelas" needs the Accessibility permission. Together they make the app a more valuable target: a dylib
-injected into the `.app` would inherit the right to move windows of any other app. Exploiting that requires write
+and "Trazer janelas" and touch control need the Accessibility permission. Together they make the app a more valuable
+target: a dylib injected into the `.app` would inherit Screen Recording and Accessibility, including the right to move
+windows of other apps and to post mouse and keyboard events anywhere. The touch control limits below do not apply to
+injected code. A process of your own user that can write to the bundle is not stopped by folder permissions. Exploiting that requires write
 access to the app bundle, so keep `Tagpane.app` in a folder that other users cannot write to (for example
 `~/Applications`, never a shared or world-writable folder). The Accessibility grant is bound to the app's code-signing
 requirement, so always sign with the same stable identity (see `Scripts/setup_dev_signing.sh`); an ad-hoc re-sign
 drops the grant instead of silently widening it. The permission is only requested from a user action, never at launch.
+
+## Controle por toque
+
+Desligado por padrão e ligado por aparelho, só pelo menu do Mac ([ADR 0012](adr/0012-touch-control.md)).
+
+**Ameaça.** Um iPad liberado, quem o tiver em mãos, ou quem roubar o token dele (e alcançar o Mac pela rede) pode
+clicar, clicar com o botão direito e rolar em **tudo o que estiver na tela do iPad**, incluindo Ajustes do Sistema,
+janelas arrastadas para lá e a barra de menus daquela tela, se houver. As exceções são o menu, os alertas e as
+janelas do próprio Tagpane, que são bloqueados. Trate um iPad liberado como um mouse do Mac naquela tela. Não há
+teclado, mas o que for operável só com cliques continua ao alcance.
+
+**O que limita:**
+
+- permissão por aparelho, desligada por padrão, mais a Acessibilidade do macOS;
+- só na sessão em transmissão desse aparelho (uma sessão por vez);
+- posições presas aos limites da tela do iPad (o efeito de um clique pode aparecer em outra tela);
+- menu ou alerta do Tagpane aberto recusa tudo; lista de janelas ilegível também;
+- clique nos 40 pontos do topo da tela descarta todos os gestos por 500 ms, porque pode abrir o menu do Tagpane;
+- 60 mensagens `input` por segundo, excesso descartado (aparelho sem permissão fica no limite de 10 por segundo, e
+  estourar derruba a conexão);
+- sem arrastar, selecionar texto ou digitar.
+
+**Como desligar:** desmarque **Aparelhos > (aparelho) > Permitir controle por toque** (vale na hora e descarta os
+gestos na fila). Se o iPad ou o token sumiu, use **Esquecer…** no mesmo submenu: apaga o registro e derruba a
+sessão. Retirar a Acessibilidade do Tagpane nos Ajustes do Sistema ou encerrar o app também interrompe o controle.
 
 ## Credencial do iPad: só `localStorage`
 

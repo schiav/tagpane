@@ -16,3 +16,7 @@ The menu item "Trazer janelas para a tela principal" (enabled only while the vir
 - Users who never need the feature never see the prompt.
 - The grant is bound to the signing identity (ADR 0008); a different identity asks again.
 - Real AX behaviour is not covered by automated tests; it depends on manual checks on a Mac.
+
+## Note (2026-12-29)
+
+Accessibility now has a second use: touch control ([ADR 0012](0012-touch-control.md)), which posts mouse events. The prompt still comes only from a user action (here, allowing touch control for a device), never at launch or from a timer. During a session with touch control the host also checks the permission silently on each accepted gesture.

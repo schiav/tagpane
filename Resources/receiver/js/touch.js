@@ -1,4 +1,4 @@
-// SPIKE: touch control. Turns one-finger gestures on the video into tap/scroll messages for the Mac. ES5.
+// Touch control. Turns one-finger gestures on the video into tap/scroll/right-click messages for the Mac. ES5.
 // Tap = click; one-finger drag = scroll (only at 100% zoom), coasting after a flick; holding still = right click,
 // or Tagpane's own overlay on a corner.
 // Two fingers, and dragging while zoomed in, are left to Safari (pinch zoom and panning).

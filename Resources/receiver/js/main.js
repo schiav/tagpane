@@ -18,7 +18,7 @@
   var ws = null;
   var sessionId = null;
   var paired = false;
-  var inputOn = false; // SPIKE: the Mac accepts touch control
+  var inputOn = false; // off until the Mac says otherwise, so touches are not captured for nothing
 
   // Connection: the model comes from connection.js; here we only perform the effects.
   var model = conn.initial();

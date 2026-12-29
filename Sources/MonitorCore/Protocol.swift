@@ -130,7 +130,7 @@ public enum SignalMessage: Equatable, Sendable {
     case playing(sessionId: String, width: Int, height: Int)
     case stats(sessionId: String, sample: StatsSample)
     case stop(sessionId: String, reason: SignalReason)
-    /// SPIKE: touch gesture; only acted on while the user turned touch control on.
+    /// Touch gesture. It is an input channel into the Mac, so it is only acted on for a device the user allowed.
     case input(sessionId: String, input: RemoteInput)
 
     public var sessionId: String? {
@@ -350,7 +350,7 @@ public enum SignalOutbound {
     public static func stop(sessionId: String, reason: SignalReason) -> String {
         encode(["type": "stop", "sessionId": sessionId, "reason": reason.rawValue])
     }
-    /// SPIKE: tells the receiver whether taps and drags go to the Mac.
+    /// Tells the receiver whether gestures go to the Mac; otherwise touches keep their plain page behaviour.
     public static func inputState(enabled: Bool) -> String { encode(["type": "input-state", "enabled": enabled]) }
     public static func error(_ reason: SignalReason) -> String {
         encode(["type": "error", "code": reason.rawValue, "message": publicMessage(reason)])

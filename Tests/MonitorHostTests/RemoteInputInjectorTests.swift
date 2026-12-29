@@ -3,7 +3,7 @@ import MonitorCore
 import Testing
 @testable import MonitorHost
 
-// SPIKE: touch control. Nothing here posts real events.
+// Touch control. Nothing here posts real events.
 @Suite struct RemoteInputInjectorTests {
     final class Box: @unchecked Sendable {
         var events: [PointerEvent] = []
