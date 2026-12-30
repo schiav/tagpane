@@ -29,10 +29,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Touch control from the iPad; the guard keeps it away from Tagpane's own menu, alerts and windows.
     private let ownUI: OwnUIGuard
     private let inputInjector: RemoteInputInjector
+    private let menu: NSMenu
     override init() {
         let ownUI = OwnUIGuard()
         self.ownUI = ownUI
-        inputInjector = RemoteInputInjector(allows: { ownUI.allows(x: $0, y: $1) })
+        let menu = NSMenu()
+        self.menu = menu
+        let dismisser = MenuDismisser(menu: menu)
+        // With the menu open every gesture is refused; a tap closes it, so the iPad is not stuck until someone
+        // reaches the Mac's mouse. Closing chooses no item.
+        inputInjector = RemoteInputInjector(allows: { ownUI.allows(x: $0, y: $1) }, onRefusedClick: {
+            if ownUI.canDismissMenu { dismisser.dismiss() }
+        })
         super.init()
     }
     private var monitorStatus: MonitorStatus = .ready
@@ -64,7 +72,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         setGlyph(.idle, on: item)
-        let menu = NSMenu()
         menu.autoenablesItems = false   // a habilitação vem de MenuPresentation, não da responder chain
         menu.delegate = self
         for line in [serverLineItem, sessionLineItem, pinLineItem, certLineItem, monitorLineItem] {

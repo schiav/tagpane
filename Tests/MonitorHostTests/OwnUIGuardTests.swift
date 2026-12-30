@@ -28,6 +28,17 @@ import Testing
         #expect(!guarded([]).allows(x: 10, y: 10))
     }
 
+    @Test func onlyAMenuWithoutAnAlertCanBeDismissed() {
+        let ui = guarded([window(7)])
+        #expect(!ui.canDismissMenu)
+        ui.setMenuOpen(true)
+        #expect(ui.canDismissMenu)
+        ui.alertWillOpen()
+        #expect(!ui.canDismissMenu)
+        ui.alertDidClose(); ui.setMenuOpen(false)
+        #expect(!ui.canDismissMenu)
+    }
+
     @Test func anOpenMenuOrAlertBlocksEverything() {
         let ui = guarded([window(7)])
         ui.setMenuOpen(true)

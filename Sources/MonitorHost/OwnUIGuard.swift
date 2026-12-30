@@ -35,6 +35,9 @@ public final class OwnUIGuard: Sendable {
     public func alertWillOpen() { open.withLock { $0.alerts += 1 } }
     public func alertDidClose() { open.withLock { $0.alerts -= 1 } }
 
+    /// The menu alone is open: a refused click may close it (never an alert, which waits for an answer on the Mac).
+    public var canDismissMenu: Bool { open.withLock { $0.menu && $0.alerts == 0 } }
+
     public func allows(x: Double, y: Double) -> Bool {
         if open.withLock({ $0.menu || $0.alerts > 0 }) { return false }
         // An empty list means we cannot tell what is there (a session always has at least the desktop).

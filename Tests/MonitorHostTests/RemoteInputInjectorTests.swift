@@ -1,6 +1,7 @@
 import Foundation
 import MonitorCore
 import Testing
+import os
 @testable import MonitorHost
 
 // Touch control. Nothing here posts real events.
@@ -38,6 +39,26 @@ import Testing
         i.handle(.scroll(x: 0.5, y: 0.5, dx: 0, dy: 10))
         i.drain()
         #expect(b.events.isEmpty)
+    }
+
+    /// The app closes its open menu on this signal; scrolling must not, and nothing may be posted.
+    @Test func onlyRefusedClicksAreReported() {
+        let (_, b) = make()
+        let refused = OSAllocatedUnfairLock(initialState: 0)
+        let i = RemoteInputInjector(
+            displayBounds: { b.display }, clock: { b.now }, post: { b.events.append($0) }, allows: { _, _ in !b.blocked },
+            onRefusedClick: { refused.withLock { $0 += 1 } })
+        i.handle(.tap(x: 0.5, y: 0.5)); i.drain()
+        #expect(refused.withLock { $0 } == 0)
+        let sent = b.events
+        b.blocked = true
+        i.handle(.scroll(x: 0.5, y: 0.5, dx: 0, dy: 10)); i.drain()
+        #expect(refused.withLock { $0 } == 0)
+        i.handle(.tap(x: 0.5, y: 0.5))
+        i.handle(.rightClick(x: 0.5, y: 0.5))
+        i.drain()
+        #expect(refused.withLock { $0 } == 2)
+        #expect(b.events == sent)
     }
 
     @Test func tapMovesAndClicksOnTheIPadDisplay() {

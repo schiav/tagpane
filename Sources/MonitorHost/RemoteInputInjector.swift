@@ -21,6 +21,7 @@ public final class RemoteInputInjector: @unchecked Sendable {
     private let clock: @Sendable () -> TimeInterval
     private let post: @Sendable (PointerEvent) -> Void
     private let allows: @Sendable (Double, Double) -> Bool
+    private let onRefusedClick: @Sendable () -> Void
     private struct Backlog { var generation = 0; var pending = 0 }
     /// `generation` is bumped by `discardPending`; a gesture queued under an older value is dropped.
     private let backlog = OSAllocatedUnfairLock(initialState: Backlog())
@@ -45,9 +46,12 @@ public final class RemoteInputInjector: @unchecked Sendable {
         clock: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         post: @escaping @Sendable (PointerEvent) -> Void = RemoteInputInjector.postToSystem,
         /// Whether a gesture may act on this global point; no default, so the app cannot forget the guard.
-        allows: @escaping @Sendable (Double, Double) -> Bool
+        allows: @escaping @Sendable (Double, Double) -> Bool,
+        /// A tap or right click the guard refused; nothing was posted. Scrolls do not count.
+        onRefusedClick: @escaping @Sendable () -> Void = {}
     ) {
         self.displayBounds = displayBounds; self.clock = clock; self.post = post; self.allows = allows
+        self.onRefusedClick = onRefusedClick
     }
 
     public func handle(_ input: RemoteInput) {
@@ -91,7 +95,7 @@ public final class RemoteInputInjector: @unchecked Sendable {
                 count = l.count + 1
                 p = (l.x, l.y)   // a finger never lands twice on the same pixel; a double click must
             }
-            guard allows(p.x, p.y) else { lastTap = nil; return }
+            guard allows(p.x, p.y) else { lastTap = nil; onRefusedClick(); return }
             lastTap = (p.x, p.y, now, count)
             lastScroll = nil
             post(.move(x: p.x, y: p.y))
@@ -102,7 +106,7 @@ public final class RemoteInputInjector: @unchecked Sendable {
             // A context menu (or a refusal) ends any click or scroll sequence.
             lastTap = nil
             lastScroll = nil
-            guard allows(p.x, p.y) else { return }
+            guard allows(p.x, p.y) else { onRefusedClick(); return }
             post(.move(x: p.x, y: p.y))
             post(.rightClick(x: p.x, y: p.y))
             holdAfterClick(atY: p.y, in: display)

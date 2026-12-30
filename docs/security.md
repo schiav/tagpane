@@ -76,7 +76,8 @@ do macOS só com cliques e digitar por ele.
 - permissão por aparelho, desligada por padrão, mais a Acessibilidade do macOS;
 - só na sessão em transmissão desse aparelho (uma sessão por vez);
 - posições presas aos limites da tela do iPad (o efeito de um clique pode aparecer em outra tela);
-- menu ou alerta do Tagpane aberto recusa tudo; lista de janelas ilegível também;
+- menu ou alerta do Tagpane aberto recusa tudo; lista de janelas ilegível também. Com o menu aberto, um toque só o
+  fecha, sem escolher item (um iPad liberado pode, portanto, fechar o menu enquanto alguém o usa no Mac);
 - clique nos 40 pontos do topo da tela descarta todos os gestos por 500 ms, porque pode abrir o menu do Tagpane;
 - 60 mensagens `input` por segundo, excesso descartado (aparelho sem permissão fica no limite de 10 por segundo, e
   estourar derruba a conexão);

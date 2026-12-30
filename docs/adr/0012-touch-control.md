@@ -19,6 +19,7 @@ Touch was left out of 1.0 because it turns a one-way video product into one with
 
 - An allowed iPad, whoever holds it, or whoever steals its token can click anything shown on that display, including System Settings and windows dragged there ([`security.md`](../security.md)).
 - No window dragging, text selection, keyboard or multi-touch on the Mac. Tagpane sends no keys, but clicks alone can turn on the macOS Accessibility Keyboard from System Settings and type with it.
+- While Tagpane's menu is open, a tap or right click only closes it (`cancelTracking`, no event is posted), so the user is not stuck until someone reaches the Mac's mouse. Alerts stay open and need the Mac.
 - A click within 40 points of the top of the display drops all gestures for 500 ms, because it may open Tagpane's menu before the guard learns of it.
 - Removing Accessibility during a session is only noticed at the next gesture, which is dropped; the iPad is told and the menu check mark stays on.
 - The WebSocket runs over TCP, so after a Wi-Fi stall gestures arrive late, in a burst.

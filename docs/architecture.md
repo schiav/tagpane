@@ -135,7 +135,7 @@ The injector maps positions into the current bounds of the iPad's display and wo
 
 | Layer | Where | What it covers |
 |---|---|---|
-| Swift Testing | `Tests/Monitor{Core,Net,Media,Host}Tests` | 718 tests: protocol parsing with hostile input, pairing and rate limits, session state machine and races, TLS and routes against a live local server, media engine with a fake peer and real libwebrtc offers, host orchestration with fakes |
+| Swift Testing | `Tests/Monitor{Core,Net,Media,Host}Tests` | 720 tests: protocol parsing with hostile input, pairing and rate limits, session state machine and races, TLS and routes against a live local server, media engine with a fake peer and real libwebrtc offers, host orchestration with fakes |
 | JavaScriptCore | `Tests/receiver/` (run by `Tests/receiver/run.sh`) | The ES5 receiver in a headless `jsc` harness, plus a guard that rejects syntax newer than ES5 |
 | Scripts | `Scripts/tests/` | TLS issuing and renewal, packaging (including the WebRTC checksum guards), install, signing identity, soak report, licenses, and a guard that fails if personal data is committed |
 
