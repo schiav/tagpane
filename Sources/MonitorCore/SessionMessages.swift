@@ -51,7 +51,7 @@ extension SessionController.State {
         }
     }
 
-    mutating func handleFirstMessage(
+    private mutating func handleFirstMessage(
         _ id: String, _ entry: Controller.Entry, _ msg: SignalMessage, _ t: Int, _ fx: inout Controller.Effects,
         _ c: Controller
     ) {
@@ -97,7 +97,7 @@ extension SessionController.State {
         }
     }
 
-    mutating func handleSessionMessage(
+    private mutating func handleSessionMessage(
         _ id: String, _ entry: Controller.Entry, _ msg: SignalMessage, _ t: Int, _ fx: inout Controller.Effects,
         _ c: Controller
     ) {
@@ -139,7 +139,7 @@ extension SessionController.State {
         }
     }
 
-    mutating func handlePlaying(
+    private mutating func handlePlaying(
         _ id: String, _ entry: Controller.Entry, width: Int, height: Int, _ fx: inout Controller.Effects, _ c: Controller
     ) {
         guard entries[id]?.playing == false else { return }
@@ -206,7 +206,7 @@ extension SessionController.State {
         }
     }
 
-    func orderContext(_ e: Controller.Entry) -> OrderContext {
+    private func orderContext(_ e: Controller.Entry) -> OrderContext {
         OrderContext(
             phase: phase == .streaming ? .streaming : .negotiating, sessionId: e.sessionID,
             offerSent: e.offerSent, receiverReady: e.receiverReady, answered: e.answered,

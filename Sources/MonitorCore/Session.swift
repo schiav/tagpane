@@ -13,8 +13,7 @@ import os
 // rodam DEPOIS de soltar o lock, para um callback nunca reentrar no controlador com o lock preso.
 
 public final class SessionController: Sendable {
-    // MARK: Estado (sob lock)
-
+    // MARK: Efeitos
 
     /// Efeitos colaterais acumulados sob o lock e executados fora dele.
     struct Effects {
